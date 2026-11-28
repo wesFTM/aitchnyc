@@ -33,6 +33,7 @@
   "/api/clients/[id]/tours/route": "app/api/clients/[id]/tours/route.js",
   "/api/clients/[id]/visibility/route": "app/api/clients/[id]/visibility/route.js",
   "/api/clients/route": "app/api/clients/route.js",
+  "/api/contact/[id]/route": "app/api/contact/[id]/route.js",
   "/api/contact/route": "app/api/contact/route.js",
   "/api/deals/[id]/documents/[docId]/route": "app/api/deals/[id]/documents/[docId]/route.js",
   "/api/deals/[id]/documents/route": "app/api/deals/[id]/documents/route.js",

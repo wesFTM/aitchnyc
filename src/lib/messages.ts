@@ -193,6 +193,8 @@ const en = {
     "Clients you add are published to the master list with your name. Later edits stay on your list and that client's page. Taking someone off your list leaves them on the master list.",
   "admin.noHiddenClients": "No hidden clients.",
   "admin.noClients": "No clients yet.",
+  "admin.searchClients": "Search clients",
+  "admin.noClientMatch": "No clients match.",
   "admin.admins": "Admins",
   "admin.adminsIntro":
     "Super admins see every listing and client. An admin only sees the listings and clients you allow, on their own dashboard. Add them by the email they use with Google, then edit that email or their access at any time.",
@@ -700,6 +702,8 @@ const ko: { [K in MessageKey]: string } = {
     "추가한 고객은 이름과 함께 마스터 목록에 올라갑니다. 이후 수정은 내 목록과 해당 고객 페이지에 남습니다. 내 목록에서 빼도 마스터 목록에는 남습니다.",
   "admin.noHiddenClients": "숨긴 고객이 없습니다.",
   "admin.noClients": "아직 고객이 없습니다.",
+  "admin.searchClients": "고객 검색",
+  "admin.noClientMatch": "일치하는 고객이 없습니다.",
   "admin.admins": "관리자",
   "admin.adminsIntro":
     "최고 관리자는 모든 매물과 고객을 봅니다. 관리자는 허용한 매물과 고객만 자신의 대시보드에서 봅니다. Google에 쓰는 이메일로 추가한 뒤, 이메일이나 권한은 언제든 수정할 수 있습니다.",

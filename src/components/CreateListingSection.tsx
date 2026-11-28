@@ -4,7 +4,6 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useI18n } from "@/components/LanguageProvider";
 import { ImportListing } from "@/components/ImportListing";
-import { LoopNetImport } from "@/components/LoopNetImport";
 import { PropertyForm } from "@/components/PropertyForm";
 import { StreetEasyImport } from "@/components/StreetEasyImport";
 
@@ -28,9 +27,8 @@ export function CreateListingSection() {
       </button>
       {open && (
         <div className="space-y-6 border-t border-neutral-800 px-4 py-5 sm:px-5">
-          <div className="grid min-w-0 items-stretch gap-4 md:grid-cols-3">
+          <div className="grid min-w-0 items-stretch gap-4 md:grid-cols-2">
             <StreetEasyImport />
-            <LoopNetImport />
             <ImportListing />
           </div>
           <section className="w-full min-w-0 max-w-full rounded-2xl border border-neutral-200 p-5">

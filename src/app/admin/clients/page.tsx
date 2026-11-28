@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { T } from "@/components/T";
-import { ClientCard, NewClientForm } from "@/components/ClientsManager";
+import { ClientCard, ClientSearchList, NewClientForm } from "@/components/ClientsManager";
 import type { ListingOption, PersonOption } from "@/components/DealsManager";
 import { getCurrentUser } from "@/lib/auth";
 import { presentDeal } from "@/lib/deal-view";
@@ -27,6 +27,12 @@ export const metadata = { title: "Clients · Aitch NYC" };
 
 function personLabel(person: User) {
   return person.name.trim() || person.email;
+}
+
+function clientSearchText(client: User) {
+  return [client.name, client.email, client.phone, client.company_website, client.company_zip, client.created_by_name, client.flag_note]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ hidden?: string }> }) {
@@ -135,16 +141,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           </Link>
         )}
       </div>
-      {!showHidden && <NewClientForm />}
-      {clients.length === 0 ? (
-        <T as="p" className="text-sm text-neutral-500" id={showHidden ? "admin.noHiddenClients" : "admin.noClients"} />
-      ) : (
-        <div className="grid gap-4">
-          {clients.map((client) => {
-            const ownsClient = Boolean(user && client.created_by === user.id);
-            return (
+      {superAdmin && clients.length > 0 ? (
+        <ClientSearchList
+          beforeList={!showHidden ? <NewClientForm /> : undefined}
+          items={clients.map((client) => ({
+            id: client.id,
+            text: clientSearchText(client),
+            card: (
               <ClientCard
-                key={client.id}
                 client={client}
                 properties={properties}
                 assignedIds={byClient.get(client.id) ?? []}
@@ -157,16 +161,46 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 dealClients={dealClients}
                 dealListings={dealListings}
                 dealAgents={dealAgents}
-                readOnly={!superAdmin && !ownsClient}
-                allowDelete={superAdmin}
-                allowRemove={!superAdmin}
-                showFlag={superAdmin}
-                showHide={superAdmin}
-                editorId={superAdmin ? null : user?.id}
+                allowDelete
+                showFlag
+                showHide
               />
-            );
-          })}
-        </div>
+            ),
+          }))}
+        />
+      ) : (
+        <>
+          {!showHidden && <NewClientForm />}
+          {clients.length === 0 ? (
+            <T as="p" className="text-sm text-neutral-500" id={showHidden ? "admin.noHiddenClients" : "admin.noClients"} />
+          ) : (
+            <div className="grid gap-4">
+              {clients.map((client) => {
+                const ownsClient = Boolean(user && client.created_by === user.id);
+                return (
+                  <ClientCard
+                    key={client.id}
+                    client={client}
+                    properties={properties}
+                    assignedIds={byClient.get(client.id) ?? []}
+                    hiddenStreetNumberIds={hiddenNumbersByClient.get(client.id) ?? []}
+                    likedIds={likesByClient.get(client.id) ?? []}
+                    tourIds={toursByClient.get(client.id) ?? []}
+                    tourSchedules={schedulesByClient.get(client.id) ?? {}}
+                    documents={documentsByClient.get(client.id) ?? []}
+                    deals={dealsByClient.get(client.id) ?? []}
+                    dealClients={dealClients}
+                    dealListings={dealListings}
+                    dealAgents={dealAgents}
+                    readOnly={!ownsClient}
+                    allowRemove
+                    editorId={user?.id}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
