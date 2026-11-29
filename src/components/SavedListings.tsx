@@ -17,6 +17,7 @@ export function SavedListings({
   editorId = null,
   canHide = false,
   canRemove = false,
+  emptyMessage = null,
 }: {
   properties: PropertyListItem[];
   editableStatus?: boolean;
@@ -24,6 +25,7 @@ export function SavedListings({
   editorId?: string | null;
   canHide?: boolean;
   canRemove?: boolean;
+  emptyMessage?: string | null;
 }) {
   const { t } = useI18n();
   const [filter, setFilter] = useState<Filter>("all");
@@ -65,7 +67,7 @@ export function SavedListings({
         </div>
       </div>
       {visible.length === 0 ? (
-        <p className="text-sm text-neutral-500">{emptyLabel}</p>
+        <p className="text-sm text-neutral-500">{emptyMessage ?? emptyLabel}</p>
       ) : (
         <div className="grid min-w-0 gap-4 md:grid-cols-2">
           {visible.map((property) => {

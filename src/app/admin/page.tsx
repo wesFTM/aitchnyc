@@ -3,9 +3,8 @@ import { CreateListingSection } from "@/components/CreateListingSection";
 import { MessageInbox } from "@/components/MessageInbox";
 import { DashboardDeals, type ListingOption, type PersonOption } from "@/components/DealsManager";
 import { T } from "@/components/T";
-import { SavedListings } from "@/components/SavedListings";
+import { DashboardListings } from "@/components/DashboardListings";
 import { PrintListingsButton } from "@/components/ListingPdfActions";
-import { PropertyMapLoader } from "@/components/PropertyMapLoader";
 import { getCurrentUser } from "@/lib/auth";
 import { listContactInquiries } from "@/lib/contact-store";
 import { presentDeal } from "@/lib/deal-view";
@@ -100,18 +99,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         !showHidden && <CreateListingSection />
       )}
 
-      {!showHidden && (
-        <div className="h-[420px] w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-neutral-200">
-          <PropertyMapLoader pins={pins} />
-        </div>
-      )}
-
-      {properties.length > 0 && (
-        <SavedListings
+      {(properties.length > 0 || (!showHidden && pins.length > 0)) && (
+        <DashboardListings
           properties={properties}
+          pins={pins}
+          showMap={!showHidden && pins.length > 0}
           editableStatus={superAdmin}
           hrefBase={hrefBase}
-          editorId={superAdmin ? null : user?.id}
+          editorId={superAdmin ? null : (user?.id ?? null)}
           canHide={superAdmin}
           canRemove={!superAdmin}
         />
