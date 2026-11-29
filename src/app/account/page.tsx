@@ -61,6 +61,7 @@ export default async function AccountPage() {
           tourIds={interest.tourIds}
           tourSchedules={interest.tourSchedules}
           currentDeals={currentDeals}
+          visitKey={user.id}
         />
       </main>
     </div>

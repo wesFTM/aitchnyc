@@ -72,6 +72,7 @@ export default async function ClientListingsPage({
           tourIds={interest.tourIds}
           tourSchedules={interest.tourSchedules}
           currentDeals={currentDeals}
+          visitKey={client.id}
         />
       </main>
     </div>

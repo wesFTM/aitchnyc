@@ -24,3 +24,5 @@ dist
 .data
 .wrangler
 .dev.vars
+# Added by ggshield
+.cache_ggshield

@@ -2,7 +2,7 @@
 
 /* Logos are served from the private media bucket, so skip the image optimizer. */
 /* eslint-disable @next/next/no-img-element */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { CurrentDeals } from "@/components/CurrentDeals";
 import { DocumentLinks } from "@/components/DocumentLinks";
@@ -37,6 +37,7 @@ export function ClientListingsBoard({
   tourIds: initialTourIds,
   tourSchedules,
   currentDeals = [],
+  visitKey,
 }: {
   name: string;
   logoSrc: string | null;
@@ -48,6 +49,7 @@ export function ClientListingsBoard({
   tourIds: string[];
   tourSchedules: Record<string, string>;
   currentDeals?: ClientDealView[];
+  visitKey: string;
 }) {
   const { locale, t } = useI18n();
   const [likedIds, setLikedIds] = useState(initialLikedIds);
@@ -87,7 +89,7 @@ export function ClientListingsBoard({
     return tourSchedules[propertyId] ?? null;
   }
 
-  const pins = items.flatMap((item) => {
+  const pins = useMemo(() => items.flatMap((item) => {
     const { lat, lng } = item.property;
     if (lat == null || lng == null) return [];
     const liked = likedIds.includes(item.property.id);
@@ -105,7 +107,7 @@ export function ClientListingsBoard({
         color: liked ? LIKED_PIN_COLOR : undefined,
       },
     ];
-  });
+  }), [items, likedIds, locale]);
 
   return (
     <>
@@ -141,8 +143,8 @@ export function ClientListingsBoard({
             />
           </button>
           {mapOpen && (
-            <div className="h-[420px] w-full min-w-0 max-w-full border-t border-neutral-200">
-              <PropertyMapLoader pins={pins} filterSet="liked" />
+            <div className="w-full min-w-0 max-w-full border-t border-neutral-200">
+              <PropertyMapLoader pins={pins} filterSet="liked" walk visitKey={visitKey} />
             </div>
           )}
         </section>

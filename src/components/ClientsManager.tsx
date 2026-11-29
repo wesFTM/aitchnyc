@@ -16,7 +16,8 @@ import { TypeDeleteDialog } from "@/components/TypeDeleteDialog";
 import { sendJson } from "@/lib/client-api";
 import { clientLogoUrl } from "@/lib/client-logo";
 import { hideStreetNumber } from "@/lib/address";
-import { formatAddress, formatTourWhen, listingTypeLabel } from "@/lib/format";
+import { PropertyMapLoader } from "@/components/PropertyMapLoader";
+import { LIKED_PIN_COLOR, formatAddress, formatTourWhen, listingTypeLabel } from "@/lib/format";
 import { buttonClass, fieldClass, labelClass, secondaryButtonClass } from "@/lib/styles";
 import type { ListingType, PropertyListItem, User } from "@/lib/types";
 
@@ -241,6 +242,7 @@ export function ClientCard({
   showFlag = false,
   showHide = false,
   editorId = null,
+  listingHrefBase = "/properties",
 }: {
   client: User;
   properties: PropertyListItem[];
@@ -260,6 +262,7 @@ export function ClientCard({
   showFlag?: boolean;
   showHide?: boolean;
   editorId?: string | null;
+  listingHrefBase?: string;
 }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -277,10 +280,35 @@ export function ClientCard({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [walkOpen, setWalkOpen] = useState(false);
 
   useEffect(() => {
     setLogoKey(client.logo_key);
   }, [client.logo_key]);
+
+  const walkPins = useMemo(() => {
+    const byId = new Map(properties.map((property) => [property.id, property]));
+    const liked = new Set(likedIds);
+    return assignedIds.flatMap((id) => {
+      const property = byId.get(id);
+      if (!property || property.lat == null || property.lng == null) return [];
+      const isLiked = liked.has(property.id);
+      return [
+        {
+          id: property.id,
+          lat: property.lat,
+          lng: property.lng,
+          title: formatAddress(property.address, property.unit),
+          detail: "",
+          priceCents: property.price_cents,
+          href: `${listingHrefBase}/${property.id}`,
+          listingType: property.listing_type,
+          liked: isLiked,
+          color: isLiked ? LIKED_PIN_COLOR : undefined,
+        },
+      ];
+    });
+  }, [assignedIds, likedIds, listingHrefBase, properties]);
 
   const preview = readOnly
     ? logoKey
@@ -443,6 +471,20 @@ export function ClientCard({
         </p>
       )}
       <ClientLink token={client.share_token} />
+      {walkPins.length > 0 && (
+        <section className="overflow-hidden rounded-xl border border-neutral-200">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left"
+            aria-expanded={walkOpen}
+            onClick={() => setWalkOpen((current) => !current)}
+          >
+            <span className="text-sm font-semibold">{t("walk.title")}</span>
+            <ChevronDown className={`h-4 w-4 shrink-0 text-neutral-500 transition ${walkOpen ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {walkOpen && <PropertyMapLoader pins={walkPins} filterSet="liked" walk visitKey={client.id} />}
+        </section>
+      )}
       <LikedListings
         clientId={client.id}
         properties={properties}

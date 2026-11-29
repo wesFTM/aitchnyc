@@ -164,6 +164,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 allowDelete
                 showFlag
                 showHide
+                listingHrefBase="/admin/properties"
               />
             ),
           }))}
@@ -195,6 +196,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                     readOnly={!ownsClient}
                     allowRemove
                     editorId={user?.id}
+                    listingHrefBase="/properties"
                   />
                 );
               })}

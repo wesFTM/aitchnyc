@@ -61,3 +61,8 @@ html.locale-ko body {
 .leaflet-container svg {
   max-width: none !important;
 }
+
+.leaflet-div-icon.aitch-pin {
+  background: transparent;
+  border: none;
+}
