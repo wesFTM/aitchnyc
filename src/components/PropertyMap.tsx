@@ -41,6 +41,7 @@ function toHere(position: GeolocationPosition): Here {
 const TYPE_FILTER_IDS: MapFilter[] = ["all", ...LISTING_TYPE_OPTIONS.map((option) => option.id)];
 
 const MANHATTAN: [number, number] = [40.7831, -73.9712];
+const VISITED_PIN_COLOR = "#7c3aed";
 
 function visitStorageKey(visitKey: string | undefined) {
   return visitKey ? `aitch-walk-seen:${visitKey}` : "";
@@ -307,7 +308,7 @@ export default function PropertyMap({
       const seen = visitedSet.has(pin.id);
       const number = order.get(pin.id);
       if (!seen && !number) continue;
-      const fill = seen ? "#a3a3a3" : (pin.color ?? LISTING_COLORS[pin.listingType]);
+      const fill = seen ? VISITED_PIN_COLOR : (pin.color ?? LISTING_COLORS[pin.listingType]);
       next.set(pin.id, pinIcon(seen ? "✓" : String(number), fill));
     }
     return next;
@@ -485,17 +486,25 @@ export default function PropertyMap({
                 </a>
               </li>
             ))}
+            {seenPins.length > 0 && (
+              <li className="border-b border-neutral-100 px-3 pb-1 pt-3">
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                  <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: VISITED_PIN_COLOR }} />
+                  {t("walk.been")}
+                </p>
+              </li>
+            )}
             {seenPins.map((pin) => (
               <li key={pin.id} className="flex min-w-0 items-center gap-2 border-b border-neutral-100 px-3 py-2 last:border-b-0">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 shrink-0 accent-black"
+                  className="h-4 w-4 shrink-0 accent-violet-600"
                   checked
                   aria-label={t("walk.seenName", { name: pin.title })}
                   onChange={() => toggleVisited(pin.id)}
                 />
                 {plan && <span className="w-5 shrink-0" />}
-                <a href={pin.href} className="min-w-0 flex-1 truncate text-sm text-neutral-500 line-through">
+                <a href={pin.href} className="min-w-0 flex-1 truncate text-sm font-medium text-violet-700 underline">
                   {pin.title}
                 </a>
               </li>
