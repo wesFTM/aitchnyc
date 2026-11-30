@@ -6,7 +6,7 @@ import { clientLogoUrl } from "@/lib/client-logo";
 import { documentLinksByProperty } from "@/lib/documents";
 import { listingPdfSources, pdfFilename } from "@/lib/listing-pdf-source";
 import { presentClientDeal } from "@/lib/deal-view";
-import { listClientDocuments, listClientInterest, listDealDocuments, listDealsForClient, listImageIdsForProperties, listPropertiesForUser } from "@/lib/queries";
+import { listClientDocuments, listClientInterest, listClientTimeline, listDealDocuments, listDealsForClient, listImageIdsForProperties, listPropertiesForUser } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +20,12 @@ export default async function AccountPage() {
   if (!user) redirect("/login?next=/account");
   if (user.role === "super_admin" || user.role === "admin") redirect("/admin");
   const properties = await listPropertiesForUser(user.id);
-  const [images, interest, documents, dealRows] = await Promise.all([
+  const [images, interest, documents, dealRows, timeline] = await Promise.all([
     listImageIdsForProperties(properties.map((property) => property.id)),
     listClientInterest(user.id),
     listClientDocuments([user.id]),
     listDealsForClient(user.id),
+    listClientTimeline([user.id]),
   ]);
   const dealDocuments = await listDealDocuments(dealRows.map((deal) => deal.id));
   const dealDocumentsByDeal = new Map<string, typeof dealDocuments>();
@@ -62,6 +63,8 @@ export default async function AccountPage() {
           tourSchedules={interest.tourSchedules}
           currentDeals={currentDeals}
           visitKey={user.id}
+          stage={user.pipeline_stage}
+          timeline={timeline}
         />
       </main>
     </div>

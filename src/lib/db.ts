@@ -111,6 +111,7 @@ const MIGRATION_NAMES = [
   "0017_deal_status.sql",
   "0018_contact_inquiries.sql",
   "0019_contact_inquiry_details.sql",
+  "0020_client_pipeline.sql",
 ];
 
 const CLIENT_COLUMNS = [
@@ -194,6 +195,7 @@ async function migrateProperties(
   await ensureStreetNumberHides(db);
   await ensureClientDocuments(db);
   await ensureDeals(db);
+  await ensureClientPipeline(db);
   await recordMigrations(db);
 }
 
@@ -274,6 +276,21 @@ async function ensureDeals(db: Db) {
     "deals",
     "status TEXT NOT NULL DEFAULT 'in_process' CHECK (status IN ('in_process', 'closed', 'complete'))",
   );
+}
+
+async function ensureClientPipeline(db: Db) {
+  await ensureColumn(db, "users", "pipeline_stage TEXT");
+  await db.run(
+    `CREATE TABLE IF NOT EXISTS client_timeline (
+      id TEXT PRIMARY KEY,
+      client_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('note', 'call', 'text', 'email', 'met_in_person')),
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (client_id) REFERENCES users(id) ON DELETE CASCADE
+    )`,
+  );
+  await db.run("CREATE INDEX IF NOT EXISTS idx_client_timeline_client ON client_timeline (client_id, created_at DESC)");
 }
 
 async function ensureStreetNumberHides(db: Db) {
@@ -469,6 +486,7 @@ let clientProfileReady = false;
 let listingLikesReady = false;
 let dealColumnsReady = false;
 let contactReady = false;
+let pipelineReady = false;
 
 async function ensureDealColumnsOnce(db: Db) {
   if (dealColumnsReady) return;
@@ -517,6 +535,13 @@ async function prepareRemote(d1: D1Database) {
   await ensureProfileOnce(db);
   await ensureLikesOnce(db);
   await ensureContactOnce(db);
+  await ensurePipelineOnce(db);
+}
+
+async function ensurePipelineOnce(db: Db) {
+  if (pipelineReady) return;
+  await ensureClientPipeline(db);
+  pipelineReady = true;
 }
 
 async function ensureContactOnce(db: Db) {
@@ -559,6 +584,7 @@ async function prepareLocal(sqlite: LocalDatabase) {
   await ensureProfileOnce(db);
   await ensureLikesOnce(db);
   await ensureContactOnce(db);
+  await ensurePipelineOnce(db);
 }
 
 export async function getDb(): Promise<Db> {

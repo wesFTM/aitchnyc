@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronDown } from "lucide-react";
 import { useI18n } from "@/components/LanguageProvider";
 import { ClientDocuments, type ClientDocumentItem } from "@/components/ClientDocuments";
+import { ClientStageBar, ClientTimeline } from "@/components/ClientPipeline";
 import { ClientDeals, type ListingOption, type PersonOption } from "@/components/DealsManager";
 import type { DealItem } from "@/lib/deal-view";
 import { ClientFlagControl, HideRecordButton, RemoveFromMyListButton } from "@/components/MasterListActions";
@@ -19,7 +20,7 @@ import { hideStreetNumber } from "@/lib/address";
 import { PropertyMapLoader } from "@/components/PropertyMapLoader";
 import { LIKED_PIN_COLOR, formatAddress, formatTourWhen, listingTypeLabel } from "@/lib/format";
 import { buttonClass, fieldClass, labelClass, secondaryButtonClass } from "@/lib/styles";
-import type { ListingType, PropertyListItem, User } from "@/lib/types";
+import type { ClientTimelineEntry, ListingType, PropertyListItem, User } from "@/lib/types";
 
 const LOGO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const savedClientSnapshots = new Map<string, string>();
@@ -244,6 +245,8 @@ export function ClientCard({
   editorId = null,
   listingHrefBase = "/properties",
   autoSeen = false,
+  timeline = [],
+  canManagePipeline = false,
 }: {
   client: User;
   properties: PropertyListItem[];
@@ -265,6 +268,8 @@ export function ClientCard({
   editorId?: string | null;
   listingHrefBase?: string;
   autoSeen?: boolean;
+  timeline?: ClientTimelineEntry[];
+  canManagePipeline?: boolean;
 }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -532,7 +537,8 @@ export function ClientCard({
             <ChevronDown className={`h-4 w-4 shrink-0 text-neutral-500 transition ${detailsOpen ? "rotate-180" : ""}`} />
           </button>
           {detailsOpen && (
-            <div className="border-t border-neutral-800 p-3">
+            <div className="space-y-4 border-t border-neutral-800 p-3">
+              <ClientStageBar clientId={client.id} stage={client.pipeline_stage} editable={canManagePipeline} />
               <ClientDeals deals={deals} clients={dealClients} listings={dealListings} agents={dealAgents} />
             </div>
           )}
@@ -575,6 +581,7 @@ export function ClientCard({
         </button>
         {detailsOpen && (
           <div className="space-y-4 border-t border-neutral-800 p-3">
+            <ClientStageBar clientId={client.id} stage={client.pipeline_stage} editable={canManagePipeline} />
             <div className="min-w-0 space-y-2">
               <Field label={t("client.logo")}>
                 {preview && (
@@ -694,6 +701,7 @@ export function ClientCard({
           </div>
         </div>
       )}
+      <ClientTimeline clientId={client.id} entries={timeline} canEdit={canManagePipeline} collapsible />
       </div>
       )}
     </form>

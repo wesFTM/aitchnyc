@@ -13,13 +13,14 @@ import {
   listDealsForClients,
   listStaff,
   listStreetNumberHides,
+  listClientTimeline,
   listClients,
   listClientsForAdmin,
   listLikes,
   listProperties,
   listPropertiesForAdmin,
 } from "@/lib/queries";
-import type { User } from "@/lib/types";
+import type { ClientTimelineEntry, User } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     superAdmin ? listStreetNumberHides() : Promise.resolve([]),
     listStaff(),
   ]);
-  const clientDocuments = await listClientDocuments(clients.map((client) => client.id));
+  const clientIds = clients.map((client) => client.id);
+  const clientDocuments = await listClientDocuments(clientIds);
+  const timelineRows = await listClientTimeline(clientIds);
   const dealRows = await listDealsForClients(clients.map((client) => client.id));
   const dealDocuments = await listDealDocuments(dealRows.map((deal) => deal.id));
   const visibleProperties = new Set(properties.map((property) => property.id));
@@ -67,6 +70,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         ids.filter((id) => visibleProperties.has(id)),
       );
     }
+  }
+  const timelineByClient = new Map<string, ClientTimelineEntry[]>();
+  for (const entry of timelineRows) {
+    const current = timelineByClient.get(entry.client_id) ?? [];
+    current.push(entry);
+    timelineByClient.set(entry.client_id, current);
   }
   const documentsByClient = new Map<string, { id: string; propertyId: string; name: string; label: string }[]>();
   for (const document of clientDocuments) {
@@ -165,6 +174,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 showFlag
                 showHide
                 autoSeen
+                canManagePipeline
+                timeline={timelineByClient.get(client.id) ?? []}
                 listingHrefBase="/admin/properties"
               />
             ),
@@ -197,6 +208,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                     readOnly={!ownsClient}
                     allowRemove
                     editorId={user?.id}
+                    timeline={timelineByClient.get(client.id) ?? []}
                     listingHrefBase="/properties"
                   />
                 );

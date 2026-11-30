@@ -342,6 +342,18 @@ export function formatTourWhen(value: string, locale: Locale = "en") {
   return `${TOUR_WEEKDAYS[weekday]}, ${TOUR_MONTHS[month - 1]} ${day}, ${year} · ${hour12}:${minute} ${suffix}`;
 }
 
+export function formatLoggedAt(value: string, locale: Locale = "en") {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(localeTag(locale), {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export function formatAddress(address: string, unit: string | null) {
   if (!unit) return address;
   return `${address}, ${unit}`;

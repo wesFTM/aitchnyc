@@ -4,6 +4,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { ClientStageBar, ClientTimeline } from "@/components/ClientPipeline";
 import { CurrentDeals } from "@/components/CurrentDeals";
 import { DocumentLinks } from "@/components/DocumentLinks";
 import { LikeButton } from "@/components/LikeButton";
@@ -16,7 +17,7 @@ import { useI18n } from "@/components/LanguageProvider";
 import { LIKED_PIN_COLOR, formatAddress, formatPrice } from "@/lib/format";
 import type { ClientDealView } from "@/lib/deal-view";
 import type { ListingPdfSource } from "@/lib/listing-pdf-source";
-import type { PropertyListItem } from "@/lib/types";
+import type { ClientTimelineEntry, PropertyListItem } from "@/lib/types";
 
 export type ClientListingItem = {
   property: PropertyListItem;
@@ -38,6 +39,8 @@ export function ClientListingsBoard({
   tourSchedules,
   currentDeals = [],
   visitKey,
+  stage = null,
+  timeline = [],
 }: {
   name: string;
   logoSrc: string | null;
@@ -50,6 +53,8 @@ export function ClientListingsBoard({
   tourSchedules: Record<string, string>;
   currentDeals?: ClientDealView[];
   visitKey: string;
+  stage?: string | null;
+  timeline?: ClientTimelineEntry[];
 }) {
   const { locale, t } = useI18n();
   const [likedIds, setLikedIds] = useState(initialLikedIds);
@@ -127,6 +132,10 @@ export function ClientListingsBoard({
         </div>
         <DownloadPdfButton listings={items.map((item) => item.pdf)} filename={filename} />
       </div>
+      <section className="rounded-2xl border border-neutral-200 p-4">
+        <ClientStageBar stage={stage} />
+      </section>
+      <ClientTimeline clientId={visitKey} entries={timeline} />
       <CurrentDeals deals={currentDeals} />
       {pins.length > 0 && (
         <section className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-neutral-200">

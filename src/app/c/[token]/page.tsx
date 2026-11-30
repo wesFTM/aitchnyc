@@ -5,7 +5,7 @@ import { clientLogoUrl } from "@/lib/client-logo";
 import { documentLinksByProperty } from "@/lib/documents";
 import { listingPdfSources, pdfFilename } from "@/lib/listing-pdf-source";
 import { presentClientDeal } from "@/lib/deal-view";
-import { clientAsCreatorSees, findClientByShareToken, listClientDocuments, listClientInterest, listDealDocuments, listDealsForClient, listImageIdsForProperties, listPropertiesForUser } from "@/lib/queries";
+import { clientAsCreatorSees, findClientByShareToken, listClientDocuments, listClientInterest, listClientTimeline, listDealDocuments, listDealsForClient, listImageIdsForProperties, listPropertiesForUser } from "@/lib/queries";
 import { isShareToken } from "@/lib/share";
 
 export const dynamic = "force-dynamic";
@@ -31,11 +31,12 @@ export default async function ClientListingsPage({
   if (!stored) notFound();
   const client = await clientAsCreatorSees(stored);
   const properties = await listPropertiesForUser(client.id);
-  const [images, interest, documents, dealRows] = await Promise.all([
+  const [images, interest, documents, dealRows, timeline] = await Promise.all([
     listImageIdsForProperties(properties.map((property) => property.id)),
     listClientInterest(client.id),
     listClientDocuments([client.id]),
     listDealsForClient(client.id),
+    listClientTimeline([client.id]),
   ]);
   const dealDocuments = await listDealDocuments(dealRows.map((deal) => deal.id));
   const dealDocumentsByDeal = new Map<string, typeof dealDocuments>();
@@ -73,6 +74,8 @@ export default async function ClientListingsPage({
           tourSchedules={interest.tourSchedules}
           currentDeals={currentDeals}
           visitKey={client.id}
+          stage={client.pipeline_stage}
+          timeline={timeline}
         />
       </main>
     </div>

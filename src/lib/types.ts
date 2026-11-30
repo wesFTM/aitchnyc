@@ -1,6 +1,13 @@
 import type { Amenities } from "@/lib/amenities";
 
 export type Role = "super_admin" | "admin" | "client";
+export type ClientStage =
+  | "attempted_contact"
+  | "in_communication"
+  | "actively_working"
+  | "applied_offer"
+  | "lease_signed";
+export type TimelineKind = "note" | "call" | "text" | "email" | "met_in_person";
 export type ListingType = "sale" | "rental" | "commercial";
 export type ListingStatus = "active" | "leased" | "pending" | "inactive";
 export type MediaKind = "image" | "video";
@@ -22,6 +29,15 @@ export type User = {
   hidden: number;
   flagged: number;
   flag_note: string;
+  pipeline_stage: ClientStage | null;
+  created_at: string;
+};
+
+export type ClientTimelineEntry = {
+  id: string;
+  client_id: string;
+  kind: TimelineKind;
+  body: string;
   created_at: string;
 };
 

@@ -2,11 +2,14 @@ import "server-only";
 
 import { serializeAmenities } from "@/lib/amenities";
 import { hideStreetNumber } from "@/lib/address";
+import { clientStage } from "@/lib/client-pipeline";
 import { getDb } from "@/lib/db";
 import { newShareToken } from "@/lib/share";
 import type {
   ClientDocument,
   ClientInput,
+  ClientStage,
+  ClientTimelineEntry,
   Deal,
   DealDocument,
   DealInput,
@@ -15,6 +18,7 @@ import type {
   PropertyInput,
   PropertyListItem,
   PropertyMedia,
+  TimelineKind,
   User,
 } from "@/lib/types";
 
@@ -30,7 +34,12 @@ export function clientEmailForForm(email: string) {
 }
 
 function presentClient(user: User): User {
-  return { ...user, email: clientEmailForForm(user.email), phone: user.phone || "" };
+  return {
+    ...user,
+    email: clientEmailForForm(user.email),
+    phone: user.phone || "",
+    pipeline_stage: clientStage(user.pipeline_stage),
+  };
 }
 
 const COVER_SQL = `(
@@ -209,6 +218,58 @@ export async function findClientByShareToken(token: string) {
   );
 }
 
+export async function setClientStage(id: string, stage: ClientStage) {
+  const db = await getDb();
+  await db.run("UPDATE users SET pipeline_stage = ? WHERE id = ? AND role = 'client'", stage, id);
+}
+
+export async function listClientTimeline(clientIds: string[]) {
+  if (clientIds.length === 0) return [];
+  const db = await getDb();
+  const placeholders = clientIds.map(() => "?").join(", ");
+  return db.all<ClientTimelineEntry>(
+    `SELECT id, client_id, kind, body, created_at
+     FROM client_timeline
+     WHERE client_id IN (${placeholders})
+     ORDER BY created_at DESC, id DESC`,
+    ...clientIds,
+  );
+}
+
+export async function findClientTimelineEntry(id: string, clientId: string) {
+  const db = await getDb();
+  return db.get<ClientTimelineEntry>(
+    "SELECT id, client_id, kind, body, created_at FROM client_timeline WHERE id = ? AND client_id = ?",
+    id,
+    clientId,
+  );
+}
+
+export async function insertClientTimeline(clientId: string, kind: TimelineKind, body: string) {
+  const db = await getDb();
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  await db.run(
+    "INSERT INTO client_timeline (id, client_id, kind, body, created_at) VALUES (?, ?, ?, ?, ?)",
+    id,
+    clientId,
+    kind,
+    body,
+    createdAt,
+  );
+  return { id, client_id: clientId, kind, body, created_at: createdAt };
+}
+
+export async function updateClientTimeline(id: string, clientId: string, kind: TimelineKind, body: string) {
+  const db = await getDb();
+  await db.run("UPDATE client_timeline SET kind = ?, body = ? WHERE id = ? AND client_id = ?", kind, body, id, clientId);
+}
+
+export async function deleteClientTimeline(id: string, clientId: string) {
+  const db = await getDb();
+  await db.run("DELETE FROM client_timeline WHERE id = ? AND client_id = ?", id, clientId);
+}
+
 export async function updateClient(id: string, input: ClientInput) {
   const db = await getDb();
   await db.run(
@@ -263,6 +324,7 @@ export async function deleteClient(id: string) {
   await db.run("DELETE FROM admin_client_edits WHERE client_id = ?", id);
   await db.run("DELETE FROM admin_client_picks WHERE client_id = ?", id);
   await db.run("DELETE FROM admin_client_pick_sets WHERE client_id = ?", id);
+  await db.run("DELETE FROM client_timeline WHERE client_id = ?", id);
   await db.run("DELETE FROM users WHERE id = ? AND role = 'client'", id);
   return [...documents, ...dealDocuments].map((document) => document.storage_key);
 }
