@@ -14,12 +14,14 @@ export function PropertyMapLoader({
   filterSet = "type",
   walk = false,
   visitKey,
+  autoSeen = false,
 }: {
   pins: MapPin[];
   filters?: boolean;
   filterSet?: MapFilterSet;
   walk?: boolean;
   visitKey?: string;
+  autoSeen?: boolean;
 }) {
-  return <PropertyMap pins={pins} filters={filters} filterSet={filterSet} walk={walk} visitKey={visitKey} />;
+  return <PropertyMap pins={pins} filters={filters} filterSet={filterSet} walk={walk} visitKey={visitKey} autoSeen={autoSeen} />;
 }

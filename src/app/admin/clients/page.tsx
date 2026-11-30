@@ -164,6 +164,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 allowDelete
                 showFlag
                 showHide
+                autoSeen
                 listingHrefBase="/admin/properties"
               />
             ),

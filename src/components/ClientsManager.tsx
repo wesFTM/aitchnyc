@@ -243,6 +243,7 @@ export function ClientCard({
   showHide = false,
   editorId = null,
   listingHrefBase = "/properties",
+  autoSeen = false,
 }: {
   client: User;
   properties: PropertyListItem[];
@@ -263,6 +264,7 @@ export function ClientCard({
   showHide?: boolean;
   editorId?: string | null;
   listingHrefBase?: string;
+  autoSeen?: boolean;
 }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -482,7 +484,9 @@ export function ClientCard({
             <span className="text-sm font-semibold">{t("walk.title")}</span>
             <ChevronDown className={`h-4 w-4 shrink-0 text-neutral-500 transition ${walkOpen ? "rotate-180" : ""}`} aria-hidden />
           </button>
-          {walkOpen && <PropertyMapLoader pins={walkPins} filterSet="liked" walk visitKey={client.id} />}
+          {walkOpen && (
+            <PropertyMapLoader pins={walkPins} filterSet="liked" walk visitKey={client.id} autoSeen={autoSeen} />
+          )}
         </section>
       )}
       <LikedListings

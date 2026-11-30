@@ -6,7 +6,18 @@ import { divIcon, type DivIcon } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useI18n } from "@/components/LanguageProvider";
 import { LIKED_PIN_COLOR, LISTING_COLORS, LISTING_TYPE_OPTIONS, formatPrice, listingTypeLabel } from "@/lib/format";
-import { planWalk, walkDistance, walkMinutes, type WalkPlan } from "@/lib/walk-route";
+import {
+  metersBetween,
+  planWalk,
+  SCOUT_SEEN_MAX_ACCURACY_METERS,
+  SCOUT_SEEN_METERS,
+  walkDistance,
+  walkMinutes,
+  type WalkModifier,
+  type WalkPlan,
+  type WalkStep,
+} from "@/lib/walk-route";
+import type { MessageKey } from "@/lib/messages";
 import type { ListingType } from "@/lib/types";
 
 export type MapPin = {
@@ -42,6 +53,57 @@ const TYPE_FILTER_IDS: MapFilter[] = ["all", ...LISTING_TYPE_OPTIONS.map((option
 
 const MANHATTAN: [number, number] = [40.7831, -73.9712];
 const VISITED_PIN_COLOR = "#7c3aed";
+
+function directionLabel(modifier: WalkModifier, t: (key: MessageKey, values?: Record<string, string | number>) => string) {
+  switch (modifier) {
+    case "left":
+      return t("walk.dir.left");
+    case "right":
+      return t("walk.dir.right");
+    case "slight left":
+      return t("walk.dir.slightLeft");
+    case "slight right":
+      return t("walk.dir.slightRight");
+    case "sharp left":
+      return t("walk.dir.sharpLeft");
+    case "sharp right":
+      return t("walk.dir.sharpRight");
+    case "straight":
+      return t("walk.dir.straight");
+    case "uturn":
+      return t("walk.dir.uturn");
+    default:
+      return "";
+  }
+}
+
+function describeWalkStep(
+  step: WalkStep,
+  title: string,
+  t: (key: MessageKey, values?: Record<string, string | number>) => string,
+) {
+  const direction = directionLabel(step.modifier, t);
+  const street = step.street;
+  if (step.kind === "arrive") return t("walk.step.arrive", { name: title || street });
+  if (step.kind === "roundabout") {
+    const exit = step.exit ?? 1;
+    return street ? t("walk.step.roundabout", { exit, street }) : t("walk.step.roundaboutPlain", { exit });
+  }
+  if (step.kind === "depart") {
+    if (street && direction && step.modifier !== "straight") return t("walk.step.head", { direction, street });
+    if (street) return t("walk.step.start", { street });
+    if (direction) return t("walk.step.headPlain", { direction });
+    return t("walk.step.startPlain");
+  }
+  if (step.kind === "turn") {
+    if (street && direction) return t("walk.step.turn", { direction, street });
+    if (direction) return t("walk.step.turnPlain", { direction });
+    if (street) return t("walk.step.continue", { street });
+    return t("walk.step.continuePlain");
+  }
+  if (street) return t("walk.step.continue", { street });
+  return t("walk.step.continuePlain");
+}
 
 function visitStorageKey(visitKey: string | undefined) {
   return visitKey ? `aitch-walk-seen:${visitKey}` : "";
@@ -189,12 +251,14 @@ export default function PropertyMap({
   filterSet = "type",
   walk = false,
   visitKey,
+  autoSeen = false,
 }: {
   pins: MapPin[];
   filters?: boolean;
   filterSet?: MapFilterSet;
   walk?: boolean;
   visitKey?: string;
+  autoSeen?: boolean;
 }) {
   const { locale, t } = useI18n();
   const [filter, setFilter] = useState<MapFilter>("all");
@@ -290,6 +354,26 @@ export default function PropertyMap({
     awaitingFix.current = false;
     setRouteNonce((current) => current + 1);
   }, [here, routeOn]);
+
+  useEffect(() => {
+    if (!walk || !autoSeen || !routeOn || !here) return;
+    if (!Number.isFinite(here.accuracy) || here.accuracy > SCOUT_SEEN_MAX_ACCURACY_METERS) return;
+    const seen = visitedRef.current;
+    const hits = pins.filter(
+      (pin) => !seen.has(pin.id) && metersBetween(here, pin) <= SCOUT_SEEN_METERS,
+    );
+    if (hits.length === 0) return;
+    setVisited((current) => {
+      const next = [...current];
+      for (const pin of hits) {
+        if (!next.includes(pin.id)) next.push(pin.id);
+      }
+      if (next.length === current.length) return current;
+      const storageKey = visitStorageKey(visitKey);
+      if (storageKey) localStorage.setItem(storageKey, JSON.stringify(next));
+      return next;
+    });
+  }, [autoSeen, here, pins, routeOn, visitKey, walk]);
 
   function toggleVisited(id: string) {
     setVisited((current) => {
@@ -470,6 +554,40 @@ export default function PropertyMap({
           {routeError === "failed" && <p className="px-3 pb-2 text-xs text-neutral-600">{t("walk.failed")}</p>}
           {routeError === "allSeen" && <p className="px-3 pb-2 text-xs text-neutral-600">{t("walk.allSeen")}</p>}
           {plan?.approximate && <p className="px-3 pb-2 text-xs text-neutral-500">{t("walk.straight")}</p>}
+          {autoSeen && routeOn && <p className="px-3 pb-2 text-xs text-neutral-500">{t("walk.autoSeen")}</p>}
+          {plan && plan.steps.length > 0 && !routing && (
+            <div className="border-t border-neutral-100">
+              <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                {t("walk.directions")}
+              </p>
+              <ol className="max-h-64 overflow-y-auto">
+                {plan.steps.map((step, index) => {
+                  const distance = step.kind === "arrive" ? null : walkDistance(step.distanceMeters);
+                  const distanceText = distance
+                    ? t(distance.unit === "feet" ? "walk.feet" : "walk.miles", { count: distance.count })
+                    : "";
+                  const title = step.stopId ? byId.get(step.stopId)?.title ?? "" : "";
+                  return (
+                    <li
+                      key={`${step.kind}:${step.stopId ?? step.street}:${index}`}
+                      className={`flex min-w-0 items-start gap-2 px-3 py-2 ${index === 0 ? "bg-neutral-50" : ""}`}
+                    >
+                      <span className="w-5 shrink-0 text-xs font-semibold text-neutral-500">{index + 1}</span>
+                      <span className="min-w-0 flex-1 text-sm text-black">
+                        {index === 0 && (
+                          <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                            {t("walk.now")}
+                          </span>
+                        )}
+                        {describeWalkStep(step, title, t)}
+                      </span>
+                      {distanceText && <span className="shrink-0 text-xs text-neutral-500">{distanceText}</span>}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
           <ul className="max-h-64 overflow-y-auto border-t border-neutral-100">
             {remainingStops.map((pin, index) => (
               <li key={pin.id} className="flex min-w-0 items-center gap-2 border-b border-neutral-100 px-3 py-2 last:border-b-0">

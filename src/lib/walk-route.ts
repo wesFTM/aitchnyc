@@ -1,29 +1,66 @@
 export type WalkStop = { id: string; lat: number; lng: number };
 
+export type WalkModifier =
+  | ""
+  | "left"
+  | "right"
+  | "slight left"
+  | "slight right"
+  | "sharp left"
+  | "sharp right"
+  | "straight"
+  | "uturn";
+
+export type WalkStep = {
+  kind: "depart" | "turn" | "continue" | "roundabout" | "arrive";
+  modifier: WalkModifier;
+  street: string;
+  distanceMeters: number;
+  exit?: number;
+  stopId?: string;
+};
+
 export type WalkPlan = {
   orderedIds: string[];
   line: [number, number][];
   distanceMeters: number;
   durationSeconds: number;
   approximate: boolean;
+  steps: WalkStep[];
+};
+
+export const SCOUT_SEEN_METERS = 20 * 0.3048;
+export const SCOUT_SEEN_MAX_ACCURACY_METERS = 40;
+
+type OsrmStep = {
+  distance?: number;
+  name?: string;
+  maneuver?: { type?: string; modifier?: string; exit?: number };
 };
 
 type OsrmLeg = {
   distance: number;
   duration: number;
+  steps?: OsrmStep[];
+};
+
+type OsrmRoute = {
+  distance: number;
+  duration: number;
   geometry?: { coordinates?: [number, number][] };
+  legs?: OsrmLeg[];
 };
 
 type OsrmResponse = {
   code?: string;
-  trips?: OsrmLeg[];
-  routes?: OsrmLeg[];
+  trips?: OsrmRoute[];
+  routes?: OsrmRoute[];
   waypoints?: { waypoint_index?: number }[];
 };
 
 const OSRM = "https://router.project-osrm.org";
 
-function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+export function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;
   const dLng = (b.lng - a.lng) * rad;
@@ -67,7 +104,7 @@ function nearestOrder(stops: WalkStop[], start: { lat: number; lng: number } | n
     let best = 0;
     let bestDistance = Infinity;
     for (let index = 0; index < remaining.length; index += 1) {
-      const distance = haversineMeters(cursor, remaining[index]);
+      const distance = metersBetween(cursor, remaining[index]);
       if (distance < bestDistance) {
         bestDistance = distance;
         best = index;
@@ -96,7 +133,7 @@ function tripParams(sourceFirst: boolean) {
     roundtrip: "false",
     geometries: "geojson",
     overview: "full",
-    steps: "false",
+    steps: "true",
   });
   if (sourceFirst) params.set("source", "first");
   return params;
@@ -117,7 +154,7 @@ export function walkDistance(meters: number) {
 export async function planWalk(stops: WalkStop[], start: { lat: number; lng: number } | null): Promise<WalkPlan> {
   const points = nudgeDuplicates(stops);
   if (points.length === 0) {
-    return { orderedIds: [], line: [], distanceMeters: 0, durationSeconds: 0, approximate: false };
+    return { orderedIds: [], line: [], distanceMeters: 0, durationSeconds: 0, approximate: false, steps: [] };
   }
   if (points.length === 1 && !start) {
     return {
@@ -126,6 +163,7 @@ export async function planWalk(stops: WalkStop[], start: { lat: number; lng: num
       distanceMeters: 0,
       durationSeconds: 0,
       approximate: false,
+      steps: [{ kind: "arrive", modifier: "", street: "", distanceMeters: 0, stopId: points[0].id }],
     };
   }
 
@@ -147,12 +185,14 @@ export async function planWalk(stops: WalkStop[], start: { lat: number; lng: num
           }))
           .sort((left, right) => left.order - right.order)
           .map((stop) => stop.id);
+        const ids = input.map((stop) => stopId(stop));
         return {
           orderedIds,
           line,
           distanceMeters: trip.distance,
           durationSeconds: trip.duration,
           approximate: false,
+          steps: readSteps(trip.legs, legDestinations(data?.waypoints, ids)),
         };
       }
     } catch {
@@ -163,17 +203,19 @@ export async function planWalk(stops: WalkStop[], start: { lat: number; lng: num
   const ordered = nearestOrder(points, start);
   const routeCoords = [...(start ? [start] : []), ...ordered].map((stop) => `${stop.lng},${stop.lat}`).join(";");
   try {
-    const params = new URLSearchParams({ geometries: "geojson", overview: "full", steps: "false" });
+    const params = new URLSearchParams({ geometries: "geojson", overview: "full", steps: "true" });
     const data = await fetchOsrm(`/route/v1/foot/${routeCoords}?${params}`);
     const route = data?.code === "Ok" ? data.routes?.[0] : undefined;
     const line = geometryLine(route?.geometry?.coordinates);
     if (route && line) {
+      const path = [...(start ? [start] : []), ...ordered];
       return {
         orderedIds: ordered.map((stop) => stop.id),
         line,
         distanceMeters: route.distance,
         durationSeconds: route.duration,
         approximate: false,
+        steps: readSteps(route.legs, path.slice(1).map((stop) => stopId(stop))),
       };
     }
   } catch {
@@ -183,7 +225,7 @@ export async function planWalk(stops: WalkStop[], start: { lat: number; lng: num
   const path = [...(start ? [start] : []), ...ordered];
   let distanceMeters = 0;
   for (let index = 1; index < path.length; index += 1) {
-    distanceMeters += haversineMeters(path[index - 1], path[index]);
+    distanceMeters += metersBetween(path[index - 1], path[index]);
   }
   return {
     orderedIds: ordered.map((stop) => stop.id),
@@ -191,5 +233,84 @@ export async function planWalk(stops: WalkStop[], start: { lat: number; lng: num
     distanceMeters,
     durationSeconds: distanceMeters / 1.3,
     approximate: true,
+    steps: [],
   };
+}
+
+const MODIFIERS = new Set<WalkModifier>([
+  "left",
+  "right",
+  "slight left",
+  "slight right",
+  "sharp left",
+  "sharp right",
+  "straight",
+  "uturn",
+]);
+
+function normalizeModifier(value: string | undefined): WalkModifier {
+  if (value && MODIFIERS.has(value as WalkModifier)) return value as WalkModifier;
+  return "";
+}
+
+function stepKind(type: string): WalkStep["kind"] {
+  if (type === "depart") return "depart";
+  if (type === "roundabout" || type === "rotary" || type === "roundabout turn" || type === "exit roundabout" || type === "exit rotary") {
+    return "roundabout";
+  }
+  if (type === "turn" || type === "end of road" || type === "fork" || type === "on ramp" || type === "off ramp") return "turn";
+  return "continue";
+}
+
+function stopId(stop: { id?: string; lat: number; lng: number }) {
+  return stop.id ?? null;
+}
+
+function legDestinations(waypoints: { waypoint_index?: number }[] | undefined, ids: (string | null)[]) {
+  if (!waypoints || waypoints.length !== ids.length) return [];
+  const ordered = ids.map(() => null as string | null);
+  waypoints.forEach((waypoint, index) => {
+    const tripIndex = waypoint.waypoint_index ?? index;
+    if (tripIndex >= 0 && tripIndex < ordered.length) ordered[tripIndex] = ids[index];
+  });
+  return ordered.slice(1);
+}
+
+function readSteps(legs: OsrmLeg[] | undefined, destinations: (string | null)[]): WalkStep[] {
+  if (!legs || legs.length === 0) return [];
+  const steps: WalkStep[] = [];
+  legs.forEach((leg, legIndex) => {
+    for (const step of leg.steps ?? []) {
+      const type = step.maneuver?.type;
+      if (!type || type === "arrive" || type === "notification") continue;
+      const kind = stepKind(type);
+      const street = (step.name || "").replace(/\s+/g, " ").trim();
+      const distanceMeters = step.distance ?? 0;
+      if (kind === "continue" && distanceMeters < 12) continue;
+      const next: WalkStep = {
+        kind,
+        modifier: normalizeModifier(step.maneuver?.modifier),
+        street,
+        distanceMeters,
+        exit: step.maneuver?.exit,
+      };
+      const previous = steps[steps.length - 1];
+      if (
+        previous &&
+        previous.kind === next.kind &&
+        previous.modifier === next.modifier &&
+        previous.street === next.street &&
+        previous.street
+      ) {
+        previous.distanceMeters += next.distanceMeters;
+        continue;
+      }
+      steps.push(next);
+    }
+    const stopId = destinations[legIndex];
+    if (stopId) {
+      steps.push({ kind: "arrive", modifier: "", street: "", distanceMeters: 0, stopId });
+    }
+  });
+  return steps;
 }
