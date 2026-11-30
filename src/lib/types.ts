@@ -8,6 +8,7 @@ export type ClientStage =
   | "applied_offer"
   | "lease_signed";
 export type TimelineKind = "note" | "call" | "text" | "email" | "met_in_person";
+export type ListingReaction = "like" | "dislike" | "maybe";
 export type ListingType = "sale" | "rental" | "commercial";
 export type ListingStatus = "active" | "leased" | "pending" | "inactive";
 export type MediaKind = "image" | "video";

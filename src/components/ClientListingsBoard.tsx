@@ -7,7 +7,7 @@ import { ChevronDown } from "lucide-react";
 import { ClientStageBar, ClientTimeline } from "@/components/ClientPipeline";
 import { CurrentDeals } from "@/components/CurrentDeals";
 import { DocumentLinks } from "@/components/DocumentLinks";
-import { LikeButton } from "@/components/LikeButton";
+import { ListingReaction } from "@/components/ListingReaction";
 import { RequestTourButton } from "@/components/RequestTourButton";
 import { DownloadPdfButton } from "@/components/ListingPdfActions";
 import { ListingCard } from "@/components/ListingCard";
@@ -17,7 +17,7 @@ import { useI18n } from "@/components/LanguageProvider";
 import { LIKED_PIN_COLOR, formatAddress, formatPrice } from "@/lib/format";
 import type { ClientDealView } from "@/lib/deal-view";
 import type { ListingPdfSource } from "@/lib/listing-pdf-source";
-import type { ClientTimelineEntry, PropertyListItem } from "@/lib/types";
+import type { ClientTimelineEntry, ListingReaction as Reaction, PropertyListItem } from "@/lib/types";
 
 export type ClientListingItem = {
   property: PropertyListItem;
@@ -35,6 +35,8 @@ export function ClientListingsBoard({
   likeEndpoint,
   tourEndpoint,
   likedIds: initialLikedIds,
+  dislikedIds: initialDislikedIds = [],
+  maybeIds: initialMaybeIds = [],
   tourIds: initialTourIds,
   tourSchedules,
   currentDeals = [],
@@ -49,6 +51,8 @@ export function ClientListingsBoard({
   likeEndpoint: string;
   tourEndpoint: string;
   likedIds: string[];
+  dislikedIds?: string[];
+  maybeIds?: string[];
   tourIds: string[];
   tourSchedules: Record<string, string>;
   currentDeals?: ClientDealView[];
@@ -57,6 +61,13 @@ export function ClientListingsBoard({
   timeline?: ClientTimelineEntry[];
 }) {
   const { locale, t } = useI18n();
+  const [reactions, setReactions] = useState<Record<string, Reaction>>(() => {
+    const next: Record<string, Reaction> = {};
+    for (const id of initialDislikedIds) next[id] = "dislike";
+    for (const id of initialMaybeIds) next[id] = "maybe";
+    for (const id of initialLikedIds) next[id] = "like";
+    return next;
+  });
   const [likedIds, setLikedIds] = useState(initialLikedIds);
   const [tourIds, setTourIds] = useState(initialTourIds);
   const [clearedSchedules, setClearedSchedules] = useState<string[]>([]);
@@ -68,12 +79,18 @@ export function ClientListingsBoard({
   });
   const otherItems = items.filter((item) => !likedIds.includes(item.property.id));
 
-  function markLiked(propertyId: string, liked: boolean) {
+  function markReaction(propertyId: string, reaction: Reaction | null) {
+    setReactions((current) => {
+      const next = { ...current };
+      if (reaction) next[propertyId] = reaction;
+      else delete next[propertyId];
+      return next;
+    });
     setLikedIds((current) => {
-      if (liked) return current.includes(propertyId) ? current : [propertyId, ...current];
+      if (reaction === "like") return current.includes(propertyId) ? current : [propertyId, ...current];
       return current.filter((id) => id !== propertyId);
     });
-    if (!liked) {
+    if (reaction !== "like") {
       setTourIds((current) => current.filter((id) => id !== propertyId));
       setClearedSchedules((current) => (current.includes(propertyId) ? current : [...current, propertyId]));
     }
@@ -135,7 +152,7 @@ export function ClientListingsBoard({
       <section className="rounded-2xl border border-neutral-200 p-4">
         <ClientStageBar stage={stage} />
       </section>
-      <ClientTimeline clientId={visitKey} entries={timeline} />
+      <ClientTimeline clientId={visitKey} entries={timeline} collapsible variant="page" />
       <CurrentDeals deals={currentDeals} />
       {pins.length > 0 && (
         <section className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-neutral-200">
@@ -171,12 +188,12 @@ export function ClientListingsBoard({
               <div className="mt-4">
                 <ListingGrid
                   items={likedItems}
-                  liked
+                  reactions={reactions}
                   likeEndpoint={likeEndpoint}
                   tourEndpoint={tourEndpoint}
                   tourIds={tourIds}
                   scheduledAtFor={scheduledAtFor}
-                  onLiked={markLiked}
+                  onReaction={markReaction}
                   onTour={markTour}
                 />
               </div>
@@ -185,11 +202,12 @@ export function ClientListingsBoard({
           {otherItems.length > 0 && (
             <ListingGrid
               items={otherItems}
+              reactions={reactions}
               likeEndpoint={likeEndpoint}
               tourEndpoint={tourEndpoint}
               tourIds={tourIds}
               scheduledAtFor={scheduledAtFor}
-              onLiked={markLiked}
+              onReaction={markReaction}
               onTour={markTour}
             />
           )}
@@ -201,21 +219,21 @@ export function ClientListingsBoard({
 
 function ListingGrid({
   items,
-  liked = false,
+  reactions,
   likeEndpoint,
   tourEndpoint,
   tourIds,
   scheduledAtFor,
-  onLiked,
+  onReaction,
   onTour,
 }: {
   items: ClientListingItem[];
-  liked?: boolean;
+  reactions: Record<string, Reaction>;
   likeEndpoint: string;
   tourEndpoint: string;
   tourIds: string[];
   scheduledAtFor: (propertyId: string) => string | null;
-  onLiked: (propertyId: string, liked: boolean) => void;
+  onReaction: (propertyId: string, reaction: Reaction | null) => void;
   onTour: (propertyId: string, requested: boolean) => void;
 }) {
   return (
@@ -224,39 +242,36 @@ function ListingGrid({
         const name = formatAddress(item.property.address, item.property.unit);
         const scheduledAt = scheduledAtFor(item.property.id);
         const documents = item.documents ?? [];
-        const showTour = liked;
+        const reaction = reactions[item.property.id] ?? null;
+        const showTour = reaction === "like";
         return (
           <ListingCard
             key={item.property.id}
             property={item.property}
             href={item.href}
             coverSrc={item.coverSrc}
-            like={
-              <LikeButton
-                propertyId={item.property.id}
-                name={name}
-                liked={liked}
-                endpoint={likeEndpoint}
-                onChange={(next) => onLiked(item.property.id, next)}
-              />
-            }
             footer={
-              documents.length > 0 || showTour ? (
-                <div className="space-y-2">
-                  <DocumentLinks documents={documents} />
-                  {showTour && scheduledAt && <TourScheduleNote scheduledAt={scheduledAt} />}
-                  {showTour && (
-                    <RequestTourButton
-                      propertyId={item.property.id}
-                      name={name}
-                      requested={tourIds.includes(item.property.id)}
-                      endpoint={tourEndpoint}
-                      block
-                      onChange={(next) => onTour(item.property.id, next)}
-                    />
-                  )}
-                </div>
-              ) : undefined
+              <div className="space-y-2">
+                <ListingReaction
+                  propertyId={item.property.id}
+                  name={name}
+                  value={reaction}
+                  endpoint={likeEndpoint}
+                  onChange={(next) => onReaction(item.property.id, next)}
+                />
+                <DocumentLinks documents={documents} />
+                {showTour && scheduledAt && <TourScheduleNote scheduledAt={scheduledAt} />}
+                {showTour && (
+                  <RequestTourButton
+                    propertyId={item.property.id}
+                    name={name}
+                    requested={tourIds.includes(item.property.id)}
+                    endpoint={tourEndpoint}
+                    block
+                    onChange={(next) => onTour(item.property.id, next)}
+                  />
+                )}
+              </div>
             }
           />
         );

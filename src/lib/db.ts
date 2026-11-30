@@ -112,6 +112,7 @@ const MIGRATION_NAMES = [
   "0018_contact_inquiries.sql",
   "0019_contact_inquiry_details.sql",
   "0020_client_pipeline.sql",
+  "0021_listing_reaction.sql",
 ];
 
 const CLIENT_COLUMNS = [
@@ -425,6 +426,7 @@ async function ensureListingLikes(db: Db) {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       tour_requested INTEGER NOT NULL DEFAULT 0 CHECK (tour_requested IN (0, 1)),
       tour_scheduled_at TEXT,
+      reaction TEXT NOT NULL DEFAULT 'like',
       PRIMARY KEY (user_id, property_id),
       FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -438,6 +440,7 @@ async function ensureListingLikes(db: Db) {
   if (!columns.some((column) => column.name === "tour_scheduled_at")) {
     await db.run("ALTER TABLE listing_likes ADD COLUMN tour_scheduled_at TEXT");
   }
+  await ensureColumn(db, "listing_likes", "reaction TEXT NOT NULL DEFAULT 'like'");
 }
 
 async function ensureClientProfile(db: Db) {
@@ -484,6 +487,7 @@ async function recordMigrations(db: Db) {
 let remoteReady: Promise<void> | null = null;
 let clientProfileReady = false;
 let listingLikesReady = false;
+let listingReactionReady = false;
 let dealColumnsReady = false;
 let contactReady = false;
 let pipelineReady = false;
@@ -509,9 +513,15 @@ async function ensureProfileOnce(db: Db) {
 }
 
 async function ensureLikesOnce(db: Db) {
-  if (listingLikesReady) return;
-  await ensureListingLikes(db);
-  listingLikesReady = true;
+  if (!listingLikesReady) {
+    await ensureListingLikes(db);
+    listingLikesReady = true;
+    listingReactionReady = true;
+    return;
+  }
+  if (listingReactionReady) return;
+  await ensureColumn(db, "listing_likes", "reaction TEXT NOT NULL DEFAULT 'like'");
+  listingReactionReady = true;
 }
 
 async function prepareRemote(d1: D1Database) {

@@ -60,7 +60,7 @@ export default async function ClientListingPage({
           <ListingInterest
             propertyId={property.id}
             name={formatAddress(property.address, property.unit)}
-            liked={interest.liked}
+            reaction={interest.reaction}
             tourRequested={interest.tourRequested}
             tourScheduledAt={interest.tourScheduledAt}
             likeEndpoint={`/api/c/${token}/likes`}

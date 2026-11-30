@@ -230,6 +230,8 @@ export function ClientCard({
   assignedIds,
   hiddenStreetNumberIds = [],
   likedIds,
+  dislikedIds = [],
+  maybeIds = [],
   tourIds,
   tourSchedules,
   documents = [],
@@ -253,6 +255,8 @@ export function ClientCard({
   assignedIds: string[];
   hiddenStreetNumberIds?: string[];
   likedIds: string[];
+  dislikedIds?: string[];
+  maybeIds?: string[];
   tourIds: string[];
   tourSchedules: Record<string, string>;
   documents?: ClientDocumentItem[];
@@ -451,9 +455,7 @@ export function ClientCard({
             <span className="block text-xs text-neutral-500">{t("client.addedBy", { name: client.created_by_name })}</span>
           )}
           {Boolean(client.flagged) && (
-            <span className="block text-xs font-semibold uppercase tracking-wide text-amber-700">
-              {t("client.flagged")}{client.flag_note ? ` · ${client.flag_note}` : ""}
-            </span>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-amber-700">{t("client.flagged")}</span>
           )}
         </span>
         <ChevronDown
@@ -478,6 +480,34 @@ export function ClientCard({
         </p>
       )}
       <ClientLink token={client.share_token} />
+      <ClientStageToggle clientId={client.id} stage={client.pipeline_stage} editable={canManagePipeline} />
+      <ClientTimeline clientId={client.id} entries={timeline} canEdit={canManagePipeline} collapsible />
+      {readOnly ? (
+        <AssignedListings properties={properties} assignedIds={assignedIds} />
+      ) : (
+        <ListingPicker
+          properties={properties}
+          selected={selected}
+          likedIds={likedIds}
+          dislikedIds={dislikedIds}
+          maybeIds={maybeIds}
+          tourIds={tourIds}
+          tourSchedules={tourSchedules}
+          onToggle={(id) => setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))}
+        />
+      )}
+      <ClientReactions
+        clientId={client.id}
+        properties={properties}
+        likedIds={likedIds}
+        dislikedIds={dislikedIds}
+        maybeIds={maybeIds}
+        tourIds={tourIds}
+        tourSchedules={tourSchedules}
+        assignedIds={assignedIds}
+        readOnly={readOnly}
+        editorId={editorId}
+      />
       {walkPins.length > 0 && (
         <section className="overflow-hidden rounded-xl border border-neutral-200">
           <button
@@ -494,16 +524,7 @@ export function ClientCard({
           )}
         </section>
       )}
-      <LikedListings
-        clientId={client.id}
-        properties={properties}
-        likedIds={likedIds}
-        tourIds={tourIds}
-        tourSchedules={tourSchedules}
-        assignedIds={assignedIds}
-        readOnly={readOnly}
-        editorId={editorId}
-      />
+      <ClientDocuments clientId={client.id} properties={properties} documents={documents} readOnly={readOnly} />
       {showHide && (
         <StreetNumbers
           clientId={client.id}
@@ -512,19 +533,6 @@ export function ClientCard({
           hiddenIds={hiddenStreetNumberIds}
         />
       )}
-      {readOnly ? (
-        <AssignedListings properties={properties} assignedIds={assignedIds} />
-      ) : (
-        <ListingPicker
-          properties={properties}
-          selected={selected}
-          likedIds={likedIds}
-          tourIds={tourIds}
-          tourSchedules={tourSchedules}
-          onToggle={(id) => setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))}
-        />
-      )}
-      <ClientDocuments clientId={client.id} properties={properties} documents={documents} readOnly={readOnly} />
       {readOnly && (
         <div className="overflow-hidden rounded-xl border border-neutral-800">
           <button
@@ -537,34 +545,9 @@ export function ClientCard({
             <ChevronDown className={`h-4 w-4 shrink-0 text-neutral-500 transition ${detailsOpen ? "rotate-180" : ""}`} />
           </button>
           {detailsOpen && (
-            <div className="space-y-4 border-t border-neutral-800 p-3">
-              <ClientStageBar clientId={client.id} stage={client.pipeline_stage} editable={canManagePipeline} />
+            <div className="border-t border-neutral-800 p-3">
               <ClientDeals deals={deals} clients={dealClients} listings={dealListings} agents={dealAgents} />
             </div>
-          )}
-        </div>
-      )}
-      {(showHide || allowRemove || showFlag) && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {showHide && <HideRecordButton kind="client" id={client.id} hidden={Boolean(client.hidden)} />}
-            {allowRemove && <RemoveFromMyListButton kind="client" id={client.id} />}
-          </div>
-          {showFlag && <ClientFlagControl id={client.id} flagged={Boolean(client.flagged)} note={client.flag_note || ""} />}
-          {showHide && client.created_by_name && (
-            <p className="text-xs text-neutral-500">
-              {t("client.addedByAdmin", { name: client.created_by_name })}
-            </p>
-          )}
-          {!readOnly && editorId && (
-            <p className="text-xs text-neutral-500">
-              {t("client.saveOwn")}
-            </p>
-          )}
-          {readOnly && allowRemove && (
-            <p className="text-xs text-neutral-500">
-              {t("client.onYourList")}
-            </p>
           )}
         </div>
       )}
@@ -581,7 +564,6 @@ export function ClientCard({
         </button>
         {detailsOpen && (
           <div className="space-y-4 border-t border-neutral-800 p-3">
-            <ClientStageBar clientId={client.id} stage={client.pipeline_stage} editable={canManagePipeline} />
             <div className="min-w-0 space-y-2">
               <Field label={t("client.logo")}>
                 {preview && (
@@ -663,32 +645,34 @@ export function ClientCard({
         )}
       </div>
       )}
-      {!readOnly && (
+      {(!readOnly || showHide || allowRemove || showFlag) && (
         <div className="space-y-3">
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          {message && <p className="text-sm text-neutral-700">{message}</p>}
-          <div className="flex flex-wrap gap-3">
-            <button
-              className={
-                saved
-                  ? "inline-flex items-center justify-center gap-2 rounded-full bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
-                  : buttonClass
-              }
-              type="submit"
-              disabled={pending || logoPending}
-            >
-              {pending ? (
-                t("client.saving")
-              ) : saved ? (
-                <>
-                  <Check className="h-4 w-4" aria-hidden />
-                  {t("client.saved")}
-                </>
-              ) : (
-                t("client.save")
-              )}
-            </button>
-            {allowDelete && (
+          {!readOnly && error && <p className="text-sm text-red-600">{error}</p>}
+          {!readOnly && message && <p className="text-sm text-neutral-700">{message}</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            {!readOnly && (
+              <button
+                className={
+                  saved
+                    ? "inline-flex items-center justify-center gap-2 rounded-full bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                    : buttonClass
+                }
+                type="submit"
+                disabled={pending || logoPending}
+              >
+                {pending ? (
+                  t("client.saving")
+                ) : saved ? (
+                  <>
+                    <Check className="h-4 w-4" aria-hidden />
+                    {t("client.saved")}
+                  </>
+                ) : (
+                  t("client.save")
+                )}
+              </button>
+            )}
+            {!readOnly && allowDelete && (
               <button
                 className="inline-flex items-center justify-center rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
                 type="button"
@@ -698,10 +682,17 @@ export function ClientCard({
                 {t("client.delete")}
               </button>
             )}
+            {showHide && <HideRecordButton kind="client" id={client.id} hidden={Boolean(client.hidden)} />}
+            {allowRemove && <RemoveFromMyListButton kind="client" id={client.id} />}
+            {showFlag && <ClientFlagControl id={client.id} flagged={Boolean(client.flagged)} />}
           </div>
+          {showHide && client.created_by_name && (
+            <p className="text-xs text-neutral-500">{t("client.addedByAdmin", { name: client.created_by_name })}</p>
+          )}
+          {!readOnly && editorId && <p className="text-xs text-neutral-500">{t("client.saveOwn")}</p>}
+          {readOnly && allowRemove && <p className="text-xs text-neutral-500">{t("client.onYourList")}</p>}
         </div>
       )}
-      <ClientTimeline clientId={client.id} entries={timeline} canEdit={canManagePipeline} collapsible />
       </div>
       )}
     </form>
@@ -720,6 +711,37 @@ export function ClientCard({
   );
 }
 
+function ClientStageToggle({
+  clientId,
+  stage,
+  editable,
+}: {
+  clientId: string;
+  stage: string | null;
+  editable: boolean;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="overflow-hidden rounded-xl border border-neutral-800">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left hover:bg-neutral-50"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="text-sm font-medium">{t("stage.toggle")}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-neutral-500 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="border-t border-neutral-800 p-3">
+          <ClientStageBar clientId={clientId} stage={stage} editable={editable} showLabel={false} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StreetNumbers({
   clientId,
   properties,
@@ -733,6 +755,7 @@ function StreetNumbers({
 }) {
   const router = useRouter();
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(() => new Set(hiddenIds));
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -772,10 +795,20 @@ function StreetNumbers({
   }
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-      <span className={labelClass}>{t("client.streetNumbers")}</span>
+    <div className="overflow-hidden rounded-xl border border-neutral-800">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left hover:bg-neutral-50"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="text-sm font-medium">{t("client.hideStreetNumbers")}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-neutral-500 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+      <div className="space-y-2 border-t border-neutral-800 p-3">
       <p className="text-xs text-neutral-500">{t("client.streetHelp")}</p>
-      <ul className="mt-2 space-y-2">
+      <ul className="space-y-2">
         {residential.map((property) => {
           const isHidden = hidden.has(property.id);
           return (
@@ -799,6 +832,8 @@ function StreetNumbers({
         })}
       </ul>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      </div>
+      )}
     </div>
   );
 }
@@ -832,6 +867,113 @@ function AssignedListings({
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+function ClientReactions({
+  clientId,
+  properties,
+  likedIds,
+  dislikedIds,
+  maybeIds,
+  tourIds,
+  tourSchedules,
+  assignedIds,
+  readOnly = false,
+  editorId = null,
+}: {
+  clientId: string;
+  properties: PropertyListItem[];
+  likedIds: string[];
+  dislikedIds: string[];
+  maybeIds: string[];
+  tourIds: string[];
+  tourSchedules: Record<string, string>;
+  assignedIds: string[];
+  readOnly?: boolean;
+  editorId?: string | null;
+}) {
+  if (likedIds.length === 0 && dislikedIds.length === 0 && maybeIds.length === 0) return null;
+  return (
+    <div className="space-y-3">
+      <LikedListings
+        clientId={clientId}
+        properties={properties}
+        likedIds={likedIds}
+        tourIds={tourIds}
+        tourSchedules={tourSchedules}
+        assignedIds={assignedIds}
+        readOnly={readOnly}
+        editorId={editorId}
+      />
+      <ReactionList
+        title="listings.group.dislike"
+        properties={properties}
+        ids={dislikedIds}
+        assignedIds={assignedIds}
+        readOnly={readOnly}
+        editorId={editorId}
+      />
+      <ReactionList
+        title="listings.group.maybe"
+        properties={properties}
+        ids={maybeIds}
+        assignedIds={assignedIds}
+        readOnly={readOnly}
+        editorId={editorId}
+      />
+    </div>
+  );
+}
+
+function listingStaffHref(property: PropertyListItem, readOnly: boolean, editorId: string | null) {
+  return !readOnly && (!editorId || property.created_by === editorId)
+    ? `/admin/properties/${property.id}`
+    : `/properties/${property.id}`;
+}
+
+function ReactionList({
+  title,
+  properties,
+  ids,
+  assignedIds,
+  readOnly,
+  editorId,
+}: {
+  title: "listings.group.dislike" | "listings.group.maybe";
+  properties: PropertyListItem[];
+  ids: string[];
+  assignedIds: string[];
+  readOnly: boolean;
+  editorId: string | null;
+}) {
+  const { t } = useI18n();
+  const byId = new Map(properties.map((property) => [property.id, property]));
+  const assigned = new Set(assignedIds);
+  const listings = ids.flatMap((id) => {
+    const property = byId.get(id);
+    return property ? [property] : [];
+  });
+  if (listings.length === 0) return null;
+  return (
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+      <span className={labelClass}>{t(title)}</span>
+      <ul className="mt-2 max-h-96 space-y-2 overflow-y-auto">
+        {listings.map((property) => (
+          <li key={property.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <Link
+              href={listingStaffHref(property, readOnly, editorId)}
+              className="min-w-0 truncate text-sm font-medium hover:underline"
+            >
+              {formatAddress(property.address, property.unit)}
+            </Link>
+            {assigned.has(property.id) ? null : (
+              <span className="shrink-0 text-xs text-neutral-500">{t("client.notOnPage")}</span>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -873,17 +1015,13 @@ function LikedListings({
 
   return (
     <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-      <span className={labelClass}>{t("listings.liked")}</span>
+      <span className={labelClass}>{t("listings.group.liked")}</span>
       <ul className="mt-2 max-h-96 space-y-3 overflow-y-auto">
           {liked.map((property) => (
             <li key={property.id} className="space-y-2">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <Link
-                  href={
-                    !readOnly && (!editorId || property.created_by === editorId)
-                      ? `/admin/properties/${property.id}`
-                      : `/properties/${property.id}`
-                  }
+                  href={listingStaffHref(property, readOnly, editorId)}
                   className="min-w-0 truncate text-sm font-medium hover:underline"
                 >
                   {formatAddress(property.address, property.unit)}
@@ -1013,6 +1151,8 @@ function ListingPicker({
   properties,
   selected,
   likedIds,
+  dislikedIds,
+  maybeIds,
   tourIds,
   tourSchedules,
   onToggle,
@@ -1020,6 +1160,8 @@ function ListingPicker({
   properties: PropertyListItem[];
   selected: string[];
   likedIds: string[];
+  dislikedIds: string[];
+  maybeIds: string[];
   tourIds: string[];
   tourSchedules: Record<string, string>;
   onToggle: (id: string) => void;
@@ -1030,6 +1172,8 @@ function ListingPicker({
   const [kind, setKind] = useState<"all" | ListingType>("all");
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const likedSet = useMemo(() => new Set(likedIds), [likedIds]);
+  const dislikedSet = useMemo(() => new Set(dislikedIds), [dislikedIds]);
+  const maybeSet = useMemo(() => new Set(maybeIds), [maybeIds]);
   const tourSet = useMemo(() => new Set(tourIds), [tourIds]);
   const visible = properties.filter((property) => {
     if (kind !== "all" && property.listing_type !== kind) return false;
@@ -1110,6 +1254,14 @@ function ListingPicker({
                       ) : likedSet.has(property.id) ? (
                         <span className="shrink-0 rounded-full border border-black px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-black">
                           {t("listings.liked")}
+                        </span>
+                      ) : dislikedSet.has(property.id) ? (
+                        <span className="shrink-0 rounded-full border border-red-700 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-red-700">
+                          {t("listings.dislike")}
+                        </span>
+                      ) : maybeSet.has(property.id) ? (
+                        <span className="shrink-0 rounded-full border border-neutral-500 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-600">
+                          {t("listings.maybe")}
                         </span>
                       ) : null}
                       <span className="shrink-0 rounded-full border border-neutral-300 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-600">

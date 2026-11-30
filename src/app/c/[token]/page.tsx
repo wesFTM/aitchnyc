@@ -70,6 +70,8 @@ export default async function ClientListingsPage({
           likeEndpoint={`/api/c/${token}/likes`}
           tourEndpoint={`/api/c/${token}/tours`}
           likedIds={interest.likedIds}
+          dislikedIds={interest.dislikedIds}
+          maybeIds={interest.maybeIds}
           tourIds={interest.tourIds}
           tourSchedules={interest.tourSchedules}
           currentDeals={currentDeals}

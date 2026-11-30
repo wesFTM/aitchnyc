@@ -13,16 +13,25 @@ export function EditListingBanner({
   showAdminNote,
 }: {
   address: string;
-  interested: { id: string; name: string; tour_requested: number; tour_scheduled_at: string | null }[];
+  interested: {
+    id: string;
+    name: string;
+    reaction?: string | null;
+    tour_requested: number;
+    tour_scheduled_at: string | null;
+  }[];
   imported?: string;
   photos?: string;
   placed?: string;
   showAdminNote: boolean;
 }) {
   const { locale, t } = useI18n();
-  const scheduled = interested.filter((client) => client.tour_requested && client.tour_scheduled_at);
-  const requested = interested.filter((client) => client.tour_requested && !client.tour_scheduled_at);
-  const liked = interested.filter((client) => !client.tour_requested);
+  const likedClients = interested.filter((client) => client.reaction !== "dislike" && client.reaction !== "maybe");
+  const scheduled = likedClients.filter((client) => client.tour_requested && client.tour_scheduled_at);
+  const requested = likedClients.filter((client) => client.tour_requested && !client.tour_scheduled_at);
+  const liked = likedClients.filter((client) => !client.tour_requested);
+  const disliked = interested.filter((client) => client.reaction === "dislike");
+  const maybe = interested.filter((client) => client.reaction === "maybe");
 
   return (
     <div className="space-y-4">
@@ -45,6 +54,16 @@ export function EditListingBanner({
         {liked.length > 0 && (
           <p className="mt-2 text-sm text-neutral-600">
             {t("admin.likedBy", { names: liked.map((client) => client.name).join(", ") })}
+          </p>
+        )}
+        {maybe.length > 0 && (
+          <p className="mt-2 text-sm text-neutral-600">
+            {t("admin.maybeBy", { names: maybe.map((client) => client.name).join(", ") })}
+          </p>
+        )}
+        {disliked.length > 0 && (
+          <p className="mt-2 text-sm text-neutral-600">
+            {t("admin.dislikedBy", { names: disliked.map((client) => client.name).join(", ") })}
           </p>
         )}
       </div>

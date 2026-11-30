@@ -59,6 +59,8 @@ export default async function AccountPage() {
           likeEndpoint="/api/likes"
           tourEndpoint="/api/tours"
           likedIds={interest.likedIds}
+          dislikedIds={interest.dislikedIds}
+          maybeIds={interest.maybeIds}
           tourIds={interest.tourIds}
           tourSchedules={interest.tourSchedules}
           currentDeals={currentDeals}

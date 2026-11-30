@@ -13,6 +13,7 @@ import type {
   Deal,
   DealDocument,
   DealInput,
+  ListingReaction,
   ListingStatus,
   Property,
   PropertyInput,
@@ -1140,10 +1141,17 @@ export async function setClientFlag(id: string, flagged: boolean, note: string) 
   );
 }
 
+const LIKED_REACTION = "(reaction = 'like' OR reaction IS NULL)";
+
+function storedReaction(value: string | null | undefined): ListingReaction {
+  if (value === "dislike" || value === "maybe") return value;
+  return "like";
+}
+
 export async function listLikedPropertyIds(userId: string) {
   const db = await getDb();
   const rows = await db.all<{ property_id: string }>(
-    "SELECT property_id FROM listing_likes WHERE user_id = ? ORDER BY created_at DESC",
+    `SELECT property_id FROM listing_likes WHERE user_id = ? AND ${LIKED_REACTION} ORDER BY created_at DESC`,
     userId,
   );
   return rows.map((row) => row.property_id);
@@ -1152,7 +1160,7 @@ export async function listLikedPropertyIds(userId: string) {
 export async function isListingLiked(userId: string, propertyId: string) {
   const db = await getDb();
   const row = await db.get<{ ok: number }>(
-    "SELECT 1 AS ok FROM listing_likes WHERE user_id = ? AND property_id = ?",
+    `SELECT 1 AS ok FROM listing_likes WHERE user_id = ? AND property_id = ? AND ${LIKED_REACTION}`,
     userId,
     propertyId,
   );
@@ -1161,50 +1169,77 @@ export async function isListingLiked(userId: string, propertyId: string) {
 
 export async function listClientInterest(userId: string) {
   const db = await getDb();
-  const rows = await db.all<{ property_id: string; tour_requested: number; tour_scheduled_at: string | null }>(
-    "SELECT property_id, tour_requested, tour_scheduled_at FROM listing_likes WHERE user_id = ? ORDER BY tour_requested DESC, created_at DESC",
+  const rows = await db.all<{
+    property_id: string;
+    reaction: string | null;
+    tour_requested: number;
+    tour_scheduled_at: string | null;
+  }>(
+    "SELECT property_id, reaction, tour_requested, tour_scheduled_at FROM listing_likes WHERE user_id = ? ORDER BY created_at DESC",
     userId,
   );
+  const likedIds: string[] = [];
+  const dislikedIds: string[] = [];
+  const maybeIds: string[] = [];
+  const tourIds: string[] = [];
   const tourSchedules: Record<string, string> = {};
   for (const row of rows) {
-    if (row.tour_requested && row.tour_scheduled_at) tourSchedules[row.property_id] = row.tour_scheduled_at;
+    const reaction = storedReaction(row.reaction);
+    if (reaction === "dislike") dislikedIds.push(row.property_id);
+    else if (reaction === "maybe") maybeIds.push(row.property_id);
+    else likedIds.push(row.property_id);
+    if (reaction === "like" && row.tour_requested) {
+      tourIds.push(row.property_id);
+      if (row.tour_scheduled_at) tourSchedules[row.property_id] = row.tour_scheduled_at;
+    }
   }
-  return {
-    likedIds: rows.map((row) => row.property_id),
-    tourIds: rows.filter((row) => row.tour_requested).map((row) => row.property_id),
-    tourSchedules,
-  };
+  return { likedIds, dislikedIds, maybeIds, tourIds, tourSchedules };
 }
 
 export async function getListingInterest(userId: string, propertyId: string) {
   const db = await getDb();
-  const row = await db.get<{ tour_requested: number; tour_scheduled_at: string | null }>(
-    "SELECT tour_requested, tour_scheduled_at FROM listing_likes WHERE user_id = ? AND property_id = ?",
+  const row = await db.get<{ reaction: string | null; tour_requested: number; tour_scheduled_at: string | null }>(
+    "SELECT reaction, tour_requested, tour_scheduled_at FROM listing_likes WHERE user_id = ? AND property_id = ?",
     userId,
     propertyId,
   );
+  const reaction = row ? storedReaction(row.reaction) : null;
+  const liked = reaction === "like";
   return {
-    liked: Boolean(row),
-    tourRequested: Boolean(row?.tour_requested),
-    tourScheduledAt: row?.tour_requested && row.tour_scheduled_at ? row.tour_scheduled_at : null,
+    reaction,
+    liked,
+    tourRequested: Boolean(liked && row?.tour_requested),
+    tourScheduledAt: liked && row?.tour_requested && row.tour_scheduled_at ? row.tour_scheduled_at : null,
   };
 }
 
 export async function listLikes() {
   const db = await getDb();
-  return db.all<{ user_id: string; property_id: string; tour_requested: number; tour_scheduled_at: string | null }>(
-    "SELECT user_id, property_id, tour_requested, tour_scheduled_at FROM listing_likes ORDER BY tour_requested DESC, created_at DESC, property_id ASC",
+  return db.all<{
+    user_id: string;
+    property_id: string;
+    reaction: string | null;
+    tour_requested: number;
+    tour_scheduled_at: string | null;
+  }>(
+    "SELECT user_id, property_id, reaction, tour_requested, tour_scheduled_at FROM listing_likes ORDER BY created_at DESC, property_id ASC",
   );
 }
 
 export async function listInterestedClients(propertyId: string) {
   const db = await getDb();
-  return db.all<{ id: string; name: string; tour_requested: number; tour_scheduled_at: string | null }>(
-    `SELECT u.id, u.name, l.tour_requested, l.tour_scheduled_at
+  return db.all<{
+    id: string;
+    name: string;
+    reaction: string | null;
+    tour_requested: number;
+    tour_scheduled_at: string | null;
+  }>(
+    `SELECT u.id, u.name, l.reaction, l.tour_requested, l.tour_scheduled_at
      FROM listing_likes l
      JOIN users u ON u.id = l.user_id
      WHERE l.property_id = ? AND u.role = 'client'
-     ORDER BY l.tour_requested DESC, l.created_at DESC, u.name COLLATE NOCASE ASC`,
+     ORDER BY l.created_at DESC, u.name COLLATE NOCASE ASC`,
     propertyId,
   );
 }
@@ -1226,7 +1261,7 @@ export async function setTourRequest(userId: string, propertyId: string, request
 export async function scheduleTour(userId: string, propertyId: string, scheduledAt: string | null) {
   const db = await getDb();
   const row = await db.get<{ tour_requested: number }>(
-    "SELECT tour_requested FROM listing_likes WHERE user_id = ? AND property_id = ?",
+    `SELECT tour_requested FROM listing_likes WHERE user_id = ? AND property_id = ? AND ${LIKED_REACTION}`,
     userId,
     propertyId,
   );
@@ -1240,20 +1275,42 @@ export async function scheduleTour(userId: string, propertyId: string, scheduled
   return true;
 }
 
-export async function setListingLike(userId: string, propertyId: string, liked: boolean) {
-  const allowed = await userCanViewProperty(userId, propertyId);
-  if (!allowed) return false;
+export async function setListingReaction(
+  userId: string,
+  propertyId: string,
+  reaction: ListingReaction | null,
+) {
+  if (!(await userCanViewProperty(userId, propertyId))) return false;
   const db = await getDb();
-  if (liked) {
+  if (!reaction) {
+    await db.run("DELETE FROM listing_likes WHERE user_id = ? AND property_id = ?", userId, propertyId);
+    return true;
+  }
+  if (reaction === "like") {
     await db.run(
-      "INSERT OR IGNORE INTO listing_likes (user_id, property_id) VALUES (?, ?)",
+      `INSERT INTO listing_likes (user_id, property_id, reaction) VALUES (?, ?, 'like')
+       ON CONFLICT(user_id, property_id) DO UPDATE SET reaction = 'like'`,
       userId,
       propertyId,
     );
-  } else {
-    await db.run("DELETE FROM listing_likes WHERE user_id = ? AND property_id = ?", userId, propertyId);
+    return true;
   }
+  await db.run(
+    `INSERT INTO listing_likes (user_id, property_id, reaction, tour_requested, tour_scheduled_at)
+     VALUES (?, ?, ?, 0, NULL)
+     ON CONFLICT(user_id, property_id) DO UPDATE SET
+       reaction = excluded.reaction,
+       tour_requested = 0,
+       tour_scheduled_at = NULL`,
+    userId,
+    propertyId,
+    reaction,
+  );
   return true;
+}
+
+export async function setListingLike(userId: string, propertyId: string, liked: boolean) {
+  return setListingReaction(userId, propertyId, liked ? "like" : null);
 }
 
 const DEAL_SQL = `SELECT d.id, d.client_id, d.property_id, d.address, d.unit, d.city, d.state, d.zip,

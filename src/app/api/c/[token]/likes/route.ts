@@ -1,9 +1,9 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/http";
-import { findClientByShareToken, setListingLike } from "@/lib/queries";
+import { findClientByShareToken, setListingReaction } from "@/lib/queries";
 import { isShareToken } from "@/lib/share";
-import { parseLike } from "@/lib/validators";
+import { parseReaction } from "@/lib/validators";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,13 +15,13 @@ export async function PUT(request: Request, context: RouteContext) {
   if (!isShareToken(token)) return jsonError("Page not found.", 404);
   const client = await findClientByShareToken(token);
   if (!client) return jsonError("Page not found.", 404);
-  const parsed = parseLike(await request.json().catch(() => null));
+  const parsed = parseReaction(await request.json().catch(() => null));
   if ("error" in parsed) return jsonError(parsed.error);
-  const saved = await setListingLike(client.id, parsed.propertyId, parsed.liked);
+  const saved = await setListingReaction(client.id, parsed.propertyId, parsed.reaction);
   if (!saved) return jsonError("That listing isn't on this page.", 404);
   revalidatePath(`/c/${token}`);
   revalidatePath(`/c/${token}/listings/${parsed.propertyId}`);
   revalidatePath("/admin/clients");
   revalidatePath(`/admin/properties/${parsed.propertyId}`);
-  return NextResponse.json({ ok: true, liked: parsed.liked });
+  return NextResponse.json({ ok: true, reaction: parsed.reaction });
 }

@@ -40,10 +40,12 @@ export function ClientStageBar({
   clientId,
   stage,
   editable = false,
+  showLabel = true,
 }: {
   clientId?: string;
   stage: string | null;
   editable?: boolean;
+  showLabel?: boolean;
 }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -75,7 +77,7 @@ export function ClientStageBar({
 
   return (
     <div>
-      <span className={labelClass}>{t("stage.title")}</span>
+      {showLabel && <span className={labelClass}>{t("stage.title")}</span>}
       <p className="mb-2 text-sm font-semibold text-black">
         {current ? t(STAGE_KEYS[current]) : t("stage.none")}
       </p>
@@ -133,11 +135,13 @@ export function ClientTimeline({
   entries,
   canEdit = false,
   collapsible = false,
+  variant = "admin",
 }: {
   clientId: string;
   entries: ClientTimelineEntry[];
   canEdit?: boolean;
   collapsible?: boolean;
+  variant?: "admin" | "page";
 }) {
   const router = useRouter();
   const { locale, t } = useI18n();
@@ -387,21 +391,22 @@ export function ClientTimeline({
     );
   }
 
+  const page = variant === "page";
   return (
-    <div className="overflow-hidden rounded-xl border border-neutral-800">
+    <div className={page ? "overflow-hidden rounded-2xl border border-neutral-200" : "overflow-hidden rounded-xl border border-neutral-800"}>
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left hover:bg-neutral-50"
+        className={`flex w-full items-center justify-between gap-3 text-left ${page ? "px-4 py-3" : "px-3 py-3 hover:bg-neutral-50"}`}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        <span className="text-sm font-medium">
+        <span className={page ? "text-lg font-semibold" : "text-sm font-medium"}>
           {t("timeline.title")}
           {items.length > 0 ? ` · ${items.length}` : ""}
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-neutral-500 transition ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && <div className="border-t border-neutral-800 p-3">{list}</div>}
+      {open && <div className={page ? "border-t border-neutral-200 px-4 py-3" : "border-t border-neutral-800 p-3"}>{list}</div>}
     </div>
   );
 }

@@ -1,18 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { LikeButton } from "@/components/LikeButton";
+import { ListingReaction } from "@/components/ListingReaction";
 import { RequestTourButton } from "@/components/RequestTourButton";
 import { ShareButton } from "@/components/ShareButton";
 import { TourScheduleNote } from "@/components/TourScheduleNote";
 import { useI18n } from "@/components/LanguageProvider";
 import { formatPrice } from "@/lib/format";
-import type { ListingType } from "@/lib/types";
+import type { ListingReaction as Reaction, ListingType } from "@/lib/types";
 
 export function ListingInterest({
   propertyId,
   name,
-  liked,
+  reaction: initialReaction,
   tourRequested,
   tourScheduledAt,
   likeEndpoint,
@@ -23,7 +23,7 @@ export function ListingInterest({
 }: {
   propertyId: string;
   name: string;
-  liked: boolean;
+  reaction: Reaction | null;
   tourRequested: boolean;
   tourScheduledAt: string | null;
   likeEndpoint: string;
@@ -35,13 +35,13 @@ export function ListingInterest({
   const { locale } = useI18n();
   const shareText =
     priceCents != null && listingType ? formatPrice(priceCents, listingType, locale) : detail;
-  const [on, setOn] = useState(liked);
+  const [reaction, setReaction] = useState(initialReaction);
   const [tour, setTour] = useState(tourRequested);
   const [scheduledAt, setScheduledAt] = useState(tourScheduledAt);
 
-  function onLiked(next: boolean) {
-    setOn(next);
-    if (!next) {
+  function onReaction(next: Reaction | null) {
+    setReaction(next);
+    if (next !== "like") {
       setTour(false);
       setScheduledAt(null);
     }
@@ -54,17 +54,17 @@ export function ListingInterest({
 
   return (
     <div className="space-y-2">
-      {on && tour && scheduledAt && <TourScheduleNote scheduledAt={scheduledAt} />}
+      {reaction === "like" && tour && scheduledAt && <TourScheduleNote scheduledAt={scheduledAt} />}
       <div className="flex flex-wrap items-center gap-2">
-        <LikeButton
+        <ListingReaction
           propertyId={propertyId}
           name={name}
-          liked={liked}
+          value={reaction}
           endpoint={likeEndpoint}
-          variant="label"
-          onChange={onLiked}
+          size="detail"
+          onChange={onReaction}
         />
-        {on && (
+        {reaction === "like" && (
           <RequestTourButton
             propertyId={propertyId}
             name={name}

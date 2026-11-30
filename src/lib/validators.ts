@@ -209,14 +209,21 @@ export function parseClientInput(body: unknown): ClientInput | { error: string }
   return { name, email, phone, companyWebsite, companyZip };
 }
 
-export function parseLike(body: unknown): { propertyId: string; liked: boolean } | { error: string } {
+const LISTING_REACTIONS = new Set(["like", "dislike", "maybe"]);
+
+export function parseReaction(
+  body: unknown,
+): { propertyId: string; reaction: "like" | "dislike" | "maybe" | null } | { error: string } {
   if (!body || typeof body !== "object") return { error: "Missing listing." };
-  const input = body as { propertyId?: unknown; liked?: unknown };
+  const input = body as { propertyId?: unknown; reaction?: unknown };
   if (typeof input.propertyId !== "string" || !/^[0-9a-f-]{36}$/i.test(input.propertyId)) {
     return { error: "Choose a listing." };
   }
-  if (typeof input.liked !== "boolean") return { error: "Choose whether to like this listing." };
-  return { propertyId: input.propertyId, liked: input.liked };
+  if (input.reaction === null) return { propertyId: input.propertyId, reaction: null };
+  if (typeof input.reaction === "string" && LISTING_REACTIONS.has(input.reaction)) {
+    return { propertyId: input.propertyId, reaction: input.reaction as "like" | "dislike" | "maybe" };
+  }
+  return { error: "Choose like, dislike, or maybe." };
 }
 
 export function parseTour(body: unknown): { propertyId: string; requested: boolean } | { error: string } {

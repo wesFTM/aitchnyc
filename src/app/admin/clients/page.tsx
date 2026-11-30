@@ -116,14 +116,18 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   }));
   const dealAgents: PersonOption[] = staff.map((person) => ({ id: person.id, label: personLabel(person) }));
   const likesByClient = new Map<string, string[]>();
+  const dislikesByClient = new Map<string, string[]>();
+  const maybesByClient = new Map<string, string[]>();
   const toursByClient = new Map<string, string[]>();
   const schedulesByClient = new Map<string, Record<string, string>>();
   for (const row of likes) {
     if (!superAdmin && !visibleProperties.has(row.property_id)) continue;
-    const current = likesByClient.get(row.user_id) ?? [];
+    const bucket =
+      row.reaction === "dislike" ? dislikesByClient : row.reaction === "maybe" ? maybesByClient : likesByClient;
+    const current = bucket.get(row.user_id) ?? [];
     current.push(row.property_id);
-    likesByClient.set(row.user_id, current);
-    if (!row.tour_requested) continue;
+    bucket.set(row.user_id, current);
+    if (bucket !== likesByClient || !row.tour_requested) continue;
     const tours = toursByClient.get(row.user_id) ?? [];
     tours.push(row.property_id);
     toursByClient.set(row.user_id, tours);
@@ -163,6 +167,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 assignedIds={byClient.get(client.id) ?? []}
                 hiddenStreetNumberIds={hiddenNumbersByClient.get(client.id) ?? []}
                 likedIds={likesByClient.get(client.id) ?? []}
+                dislikedIds={dislikesByClient.get(client.id) ?? []}
+                maybeIds={maybesByClient.get(client.id) ?? []}
                 tourIds={toursByClient.get(client.id) ?? []}
                 tourSchedules={schedulesByClient.get(client.id) ?? {}}
                 documents={documentsByClient.get(client.id) ?? []}
@@ -198,6 +204,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                     assignedIds={byClient.get(client.id) ?? []}
                     hiddenStreetNumberIds={hiddenNumbersByClient.get(client.id) ?? []}
                     likedIds={likesByClient.get(client.id) ?? []}
+                    dislikedIds={dislikesByClient.get(client.id) ?? []}
+                    maybeIds={maybesByClient.get(client.id) ?? []}
                     tourIds={toursByClient.get(client.id) ?? []}
                     tourSchedules={schedulesByClient.get(client.id) ?? {}}
                     documents={documentsByClient.get(client.id) ?? []}
