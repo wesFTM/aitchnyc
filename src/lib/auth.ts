@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { findUserByEmail, findUserById, upsertSuperAdmin } from "@/lib/queries";
 import {
@@ -16,7 +17,7 @@ export async function readSession(): Promise<SessionPayload | null> {
   return verifySession(jar.get(SESSION_COOKIE)?.value);
 }
 
-export async function getCurrentUser(): Promise<User | null> {
+export const getCurrentUser = cache(async (): Promise<User | null> => {
   const session = await readSession();
   if (!session) return null;
   const user = await findUserById(session.sub);
@@ -24,7 +25,7 @@ export async function getCurrentUser(): Promise<User | null> {
   if (user.role === "super_admin" && !isSuperAdminEmail(user.email)) return null;
   if (user.role !== session.role) return null;
   return user;
-}
+});
 
 export async function userForEmail(email: string, profileName?: string) {
   const normalized = email.trim().toLowerCase();

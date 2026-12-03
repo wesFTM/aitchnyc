@@ -50,9 +50,11 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     listStaff(),
   ]);
   const clientIds = clients.map((client) => client.id);
-  const clientDocuments = await listClientDocuments(clientIds);
-  const timelineRows = await listClientTimeline(clientIds);
-  const dealRows = await listDealsForClients(clients.map((client) => client.id));
+  const [clientDocuments, timelineRows, dealRows] = await Promise.all([
+    listClientDocuments(clientIds),
+    listClientTimeline(clientIds),
+    listDealsForClients(clientIds),
+  ]);
   const dealDocuments = await listDealDocuments(dealRows.map((deal) => deal.id));
   const visibleProperties = new Set(properties.map((property) => property.id));
   const byClient = new Map<string, string[]>();
@@ -216,7 +218,6 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                     readOnly={!ownsClient}
                     allowRemove
                     editorId={user?.id}
-                    timeline={timelineByClient.get(client.id) ?? []}
                     listingHrefBase="/properties"
                   />
                 );

@@ -480,8 +480,12 @@ export function ClientCard({
         </p>
       )}
       <ClientLink token={client.share_token} />
-      <ClientStageToggle clientId={client.id} stage={client.pipeline_stage} editable={canManagePipeline} />
-      <ClientTimeline clientId={client.id} entries={timeline} canEdit={canManagePipeline} collapsible />
+      {canManagePipeline && (
+        <>
+          <ClientStageToggle clientId={client.id} stage={client.pipeline_stage} editable />
+          <ClientTimeline clientId={client.id} entries={timeline} canEdit collapsible />
+        </>
+      )}
       {readOnly ? (
         <AssignedListings properties={properties} assignedIds={assignedIds} />
       ) : (

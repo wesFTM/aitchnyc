@@ -29,11 +29,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { hidden } = await searchParams;
   const superAdmin = user?.role === "super_admin";
   const showHidden = Boolean(superAdmin && hidden === "1");
-  const properties = superAdmin || !user
-    ? await listProperties({ hidden: showHidden })
-    : await listPropertiesForAdmin(user.id);
-  const dealBoard = !showHidden && user && (superAdmin || user.role === "admin") ? await loadDealBoard(user) : null;
-  const inquiries = superAdmin && !showHidden ? await listContactInquiries() : [];
+  const loadDeals = Boolean(!showHidden && user && (superAdmin || user.role === "admin"));
+  const [properties, dealBoard, inquiries] = await Promise.all([
+    superAdmin || !user ? listProperties({ hidden: showHidden }) : listPropertiesForAdmin(user.id),
+    loadDeals && user ? loadDealBoard(user) : Promise.resolve(null),
+    superAdmin && !showHidden ? listContactInquiries() : Promise.resolve([]),
+  ]);
   const hrefBase = superAdmin ? "/admin/properties" : "/properties";
   const pins = properties
     .filter((property) => property.lat != null && property.lng != null)

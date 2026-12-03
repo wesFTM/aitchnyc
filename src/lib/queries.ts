@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { serializeAmenities } from "@/lib/amenities";
 import { hideStreetNumber } from "@/lib/address";
 import { clientStage } from "@/lib/client-pipeline";
@@ -334,17 +335,21 @@ const PROPERTY_LIST_SQL = `SELECT p.*, creator.name AS created_by_name, ${COVER_
   FROM properties p
   LEFT JOIN users creator ON creator.id = p.created_by`;
 
-export async function listProperties(options?: { hidden?: boolean }) {
+const listVisibleProperties = cache(async (hidden: number) => {
   const db = await getDb();
   return db.all<PropertyListItem>(
     `${PROPERTY_LIST_SQL}
      WHERE IFNULL(p.hidden, 0) = ?
      ORDER BY p.updated_at DESC`,
-    options?.hidden ? 1 : 0,
+    hidden,
   );
+});
+
+export async function listProperties(options?: { hidden?: boolean }) {
+  return listVisibleProperties(options?.hidden ? 1 : 0);
 }
 
-export async function listPropertiesForAdmin(userId: string) {
+export const listPropertiesForAdmin = cache(async (userId: string) => {
   const db = await getDb();
   const rows = await db.all<PropertyListItem>(
     `${PROPERTY_LIST_SQL}
@@ -354,7 +359,7 @@ export async function listPropertiesForAdmin(userId: string) {
     userId,
   );
   return withAdminListingEdits(userId, rows);
-}
+});
 
 export async function listClientsForAdmin(userId: string) {
   const db = await getDb();

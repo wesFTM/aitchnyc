@@ -37,6 +37,16 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+@keyframes nav-progress {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(420%); }
+}
+
+.nav-progress {
+  width: 35%;
+  animation: nav-progress 0.9s ease-in-out infinite;
+}
+
 html.locale-ko body {
   font-family: var(--font-noto), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
